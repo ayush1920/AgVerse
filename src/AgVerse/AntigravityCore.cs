@@ -812,6 +812,74 @@ namespace AgVerse
             SyncProfileProjectsInternal(profilePath, allProjects, archivedProjects, out _, out _, syncedNames);
         }
 
+        private static void EnsureChatLayoutSettings(string profilePath)
+        {
+            try
+            {
+                string cfgDir = Path.Combine(profilePath, "home", ".gemini", "config");
+                Directory.CreateDirectory(cfgDir);
+                string cfgPath = Path.Combine(cfgDir, "config.json");
+
+                System.Text.Json.Nodes.JsonObject root;
+                if (File.Exists(cfgPath))
+                {
+                    try
+                    {
+                        root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cfgPath)) as System.Text.Json.Nodes.JsonObject
+                               ?? new System.Text.Json.Nodes.JsonObject();
+                    }
+                    catch
+                    {
+                        root = new System.Text.Json.Nodes.JsonObject();
+                    }
+                }
+                else
+                {
+                    root = new System.Text.Json.Nodes.JsonObject();
+                }
+
+                var userSettings = root["userSettings"] as System.Text.Json.Nodes.JsonObject;
+                if (userSettings == null)
+                {
+                    userSettings = new System.Text.Json.Nodes.JsonObject();
+                    root["userSettings"] = userSettings;
+                }
+
+                bool changed = !File.Exists(cfgPath);
+                if (userSettings["conversationWidth"]?.ToString() != "CONVERSATION_WIDTH_WIDE")
+                {
+                    userSettings["conversationWidth"] = "CONVERSATION_WIDTH_WIDE";
+                    changed = true;
+                }
+                if (userSettings["contextUsageIndicatorEnabled"]?.GetValue<bool>() != true)
+                {
+                    userSettings["contextUsageIndicatorEnabled"] = true;
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    File.WriteAllText(cfgPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                }
+            }
+            catch { }
+
+            try
+            {
+                string appStoragePath = Path.Combine(profilePath, "data", "app_storage.json");
+                if (File.Exists(appStoragePath))
+                {
+                    var appRoot = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(appStoragePath)) as System.Text.Json.Nodes.JsonObject;
+                    if (appRoot != null && appRoot["contextUsageIndicatorEnabled"]?.ToString() != "true")
+                    {
+                        appRoot["contextUsageIndicatorEnabled"] = "true";
+                        File.WriteAllText(appStoragePath, appRoot.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                    }
+                }
+            }
+            catch { }
+        }
+
         private static void SyncProfileProjectsInternal(
             string profilePath,
             Dictionary<string, ProjectInfo> allProjects,
@@ -822,6 +890,8 @@ namespace AgVerse
         {
             copiedCount = 0;
             removedCount = 0;
+
+            EnsureChatLayoutSettings(profilePath);
 
             string projDir = Path.Combine(profilePath, "home", ".gemini", "config", "projects");
             Directory.CreateDirectory(projDir);
