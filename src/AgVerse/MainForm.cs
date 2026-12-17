@@ -34,6 +34,8 @@ namespace AgVerse
         private Button _btnExportToken = null!;
         private Button _btnImportToken = null!;
         private CheckBox _chkVerbose = null!;
+        private ComboBox _cbConvWidth = null!;
+        private CheckBox _chkContextIndicator = null!;
         private readonly ToolTip _toolTip = new();
         private DateTime _lastAutoSyncUtc = DateTime.UtcNow;
         private bool _isModalOpen = false;
@@ -467,9 +469,85 @@ namespace AgVerse
                 AutoSize = true,
                 Checked = AntigravityCore.GetVerboseModeConfig(),
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular),
-                Margin = new Padding(Dpi(2), 0, 0, Dpi(6))
+                Margin = new Padding(Dpi(2), 0, 0, Dpi(4))
             };
             _chkVerbose.CheckedChanged += OnVerboseModeChanged;
+
+            var chatLayoutPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                Margin = new Padding(Dpi(2), 0, 0, Dpi(6)),
+                Padding = Padding.Empty
+            };
+
+            var lblConvWidth = new Label
+            {
+                Text = "Conversation width:",
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular),
+                Margin = new Padding(0, Dpi(4), Dpi(4), 0)
+            };
+
+            _cbConvWidth = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = Dpi(92),
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular),
+                Margin = new Padding(0, 0, Dpi(12), 0)
+            };
+            _cbConvWidth.Items.AddRange(new object[] { "Narrow", "Default", "Wide", "Fill" });
+            string curWidth = AntigravityCore.GetConversationWidthConfig();
+            _cbConvWidth.SelectedIndex = curWidth switch
+            {
+                "CONVERSATION_WIDTH_NARROW" => 0,
+                "CONVERSATION_WIDTH_DEFAULT" => 1,
+                "CONVERSATION_WIDTH_FILL" => 3,
+                _ => 2
+            };
+            _cbConvWidth.SelectedIndexChanged += (s, e) =>
+            {
+                string val = _cbConvWidth.SelectedIndex switch
+                {
+                    0 => "CONVERSATION_WIDTH_NARROW",
+                    1 => "CONVERSATION_WIDTH_DEFAULT",
+                    3 => "CONVERSATION_WIDTH_FILL",
+                    _ => "CONVERSATION_WIDTH_WIDE"
+                };
+                AntigravityCore.SetConversationWidthConfig(val);
+            };
+
+            _chkContextIndicator = new CheckBox
+            {
+                Text = "Context && quota indicator",
+                AutoSize = true,
+                Checked = AntigravityCore.GetContextQuotaIndicatorConfig(),
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular),
+                Margin = new Padding(0, Dpi(3), 0, 0)
+            };
+            _chkContextIndicator.CheckedChanged += (s, e) =>
+            {
+                AntigravityCore.SetContextQuotaIndicatorConfig(_chkContextIndicator.Checked);
+            };
+
+            chatLayoutPanel.Controls.Add(lblConvWidth);
+            chatLayoutPanel.Controls.Add(_cbConvWidth);
+            chatLayoutPanel.Controls.Add(_chkContextIndicator);
+
+            bottomPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var optionsStack = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            optionsStack.Controls.Add(_chkVerbose);
+            optionsStack.Controls.Add(chatLayoutPanel);
 
             var btnGrid = new TableLayoutPanel
             {
@@ -590,7 +668,7 @@ namespace AgVerse
             btnGrid.Controls.Add(_btnExportToken, 0, 3);
             btnGrid.Controls.Add(_btnImportToken, 1, 3);
 
-            bottomPanel.Controls.Add(_chkVerbose, 0, 0);
+            bottomPanel.Controls.Add(optionsStack, 0, 0);
             bottomPanel.Controls.Add(btnGrid, 0, 1);
             rootPanel.Controls.Add(bottomPanel, 0, 3);
 

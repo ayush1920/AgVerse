@@ -846,14 +846,16 @@ namespace AgVerse
                 }
 
                 bool changed = !File.Exists(cfgPath);
-                if (userSettings["conversationWidth"]?.ToString() != "CONVERSATION_WIDTH_WIDE")
+                string targetWidth = GetConversationWidthConfig();
+                bool targetIndicator = GetContextQuotaIndicatorConfig();
+                if (userSettings["conversationWidth"]?.ToString() != targetWidth)
                 {
-                    userSettings["conversationWidth"] = "CONVERSATION_WIDTH_WIDE";
+                    userSettings["conversationWidth"] = targetWidth;
                     changed = true;
                 }
-                if (userSettings["contextUsageIndicatorEnabled"]?.GetValue<bool>() != true)
+                if (userSettings["contextUsageIndicatorEnabled"]?.GetValue<bool>() != targetIndicator)
                 {
-                    userSettings["contextUsageIndicatorEnabled"] = true;
+                    userSettings["contextUsageIndicatorEnabled"] = targetIndicator;
                     changed = true;
                 }
 
@@ -869,15 +871,64 @@ namespace AgVerse
                 string appStoragePath = Path.Combine(profilePath, "data", "app_storage.json");
                 if (File.Exists(appStoragePath))
                 {
+                    string targetStr = GetContextQuotaIndicatorConfig() ? "true" : "false";
                     var appRoot = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(appStoragePath)) as System.Text.Json.Nodes.JsonObject;
-                    if (appRoot != null && appRoot["contextUsageIndicatorEnabled"]?.ToString() != "true")
+                    if (appRoot != null && appRoot["contextUsageIndicatorEnabled"]?.ToString() != targetStr)
                     {
-                        appRoot["contextUsageIndicatorEnabled"] = "true";
+                        appRoot["contextUsageIndicatorEnabled"] = targetStr;
                         File.WriteAllText(appStoragePath, appRoot.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
                     }
                 }
             }
             catch { }
+        }
+
+        public static string GetConversationWidthConfig()
+        {
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string cfg = Path.Combine(localApp, "AntigravityQuota", "agverse_config.json");
+                if (File.Exists(cfg))
+                {
+                    var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cfg)) as System.Text.Json.Nodes.JsonObject;
+                    string? val = node?["conversation_width"]?.ToString();
+                    if (!string.IsNullOrEmpty(val)) return val;
+                }
+            }
+            catch { }
+            return "CONVERSATION_WIDTH_WIDE";
+        }
+
+        public static void SetConversationWidthConfig(string width)
+        {
+            SaveConfigProperty("conversation_width", JsonValue.Create(width));
+            SyncAllProfiles();
+        }
+
+        public static bool GetContextQuotaIndicatorConfig()
+        {
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string cfg = Path.Combine(localApp, "AntigravityQuota", "agverse_config.json");
+                if (File.Exists(cfg))
+                {
+                    var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cfg)) as System.Text.Json.Nodes.JsonObject;
+                    if (node?["context_quota_indicator"] != null)
+                    {
+                        return node["context_quota_indicator"]!.GetValue<bool>();
+                    }
+                }
+            }
+            catch { }
+            return true;
+        }
+
+        public static void SetContextQuotaIndicatorConfig(bool enabled)
+        {
+            SaveConfigProperty("context_quota_indicator", JsonValue.Create(enabled));
+            SyncAllProfiles();
         }
 
         private static void SyncProfileProjectsInternal(
