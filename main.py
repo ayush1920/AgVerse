@@ -333,6 +333,49 @@ def desarquivar_projeto(pid):
     sincronizar_todos_perfis()
     return True
 
+def aplicar_config_chat_layout(pasta_perfil):
+    cfg_dir = os.path.join(pasta_perfil, "home", ".gemini", "config")
+    os.makedirs(cfg_dir, exist_ok=True)
+    cfg_path = os.path.join(cfg_dir, "config.json")
+    data = {}
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as fp:
+                loaded = json.load(fp)
+                if isinstance(loaded, dict):
+                    data = loaded
+        except Exception:
+            data = {}
+    user_settings = data.get("userSettings")
+    if not isinstance(user_settings, dict):
+        user_settings = {}
+    changed = False
+    if user_settings.get("conversationWidth") != "CONVERSATION_WIDTH_WIDE":
+        user_settings["conversationWidth"] = "CONVERSATION_WIDTH_WIDE"
+        changed = True
+    if user_settings.get("contextUsageIndicatorEnabled") is not True:
+        user_settings["contextUsageIndicatorEnabled"] = True
+        changed = True
+    if changed or not os.path.exists(cfg_path):
+        data["userSettings"] = user_settings
+        try:
+            with open(cfg_path, "w", encoding="utf-8") as fp:
+                json.dump(data, fp, indent=2)
+        except Exception:
+            pass
+
+    app_storage_path = os.path.join(pasta_perfil, "data", "app_storage.json")
+    if os.path.exists(app_storage_path):
+        try:
+            with open(app_storage_path, "r", encoding="utf-8") as fp:
+                app_data = json.load(fp)
+            if isinstance(app_data, dict) and app_data.get("contextUsageIndicatorEnabled") != "true":
+                app_data["contextUsageIndicatorEnabled"] = "true"
+                with open(app_storage_path, "w", encoding="utf-8") as fp:
+                    json.dump(app_data, fp, indent=2)
+        except Exception:
+            pass
+
 def sincronizar_todos_perfis():
     if os.path.exists(PROFILES_DIR):
         for prof in os.listdir(PROFILES_DIR):
@@ -364,6 +407,7 @@ def salvar_exclusoes(pasta_perfil, exclusoes_set):
         pass
 
 def sincronizar_perfil(pasta_perfil):
+    aplicar_config_chat_layout(pasta_perfil)
     pasta_proj = os.path.join(pasta_perfil, "home", ".gemini", "config", "projects")
     os.makedirs(pasta_proj, exist_ok=True)
     
@@ -505,6 +549,7 @@ def abrir_perfil():
     item = lista.get(selecao[0])
     nome = item.split("  (")[0]
     pasta_perfil = os.path.join(PROFILES_DIR, nome)
+    aplicar_config_chat_layout(pasta_perfil)
     data_dir = os.path.join(pasta_perfil, "data")
     home_dir = os.path.join(pasta_perfil, "home")
     
@@ -527,6 +572,7 @@ def criar_atalho():
     item = lista.get(selecao[0])
     nome = item.split("  (")[0]
     pasta_perfil = os.path.join(PROFILES_DIR, nome)
+    aplicar_config_chat_layout(pasta_perfil)
     data_dir = os.path.join(pasta_perfil, "data")
     home_dir = os.path.join(pasta_perfil, "home")
     sincronizar_perfil(pasta_perfil)
