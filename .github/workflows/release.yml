@@ -1,0 +1,141 @@
+name: Build and Release AgVerse
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing git tag to build (e.g. v2.1.2)'
+        required: true
+        type: string
+      only_installers:
+        description: 'Only upload the 6 Inno Setup installers (preserve existing portable executables)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Resolve target tag and version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ inputs.tag }}") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $ver = $tag.TrimStart('v')
+          $onlyInstallers = if ("${{ inputs.only_installers }}" -eq "true") { "true" } else { "false" }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+          "only_installers=$onlyInstallers" >> $env:GITHUB_OUTPUT
+          Write-Host "Target tag=$tag version=$ver only_installers=$onlyInstallers"
+
+      - name: Checkout target tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $isccAlt = "C:\Program Files\Inno Setup 6\ISCC.exe"
+            if (Test-Path $isccAlt) {
+              $iscc = $isccAlt
+            } else {
+              choco install innosetup --no-progress -y
+              $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            }
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found" }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+          Write-Host "Using ISCC: $iscc"
+
+      - name: Publish 4 single-file binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = "${{ steps.meta.outputs.ver }}"
+          $proj = "src/AgVerse/AgVerse.csproj"
+
+          dotnet publish $proj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish/x64
+          dotnet publish $proj -c Release -r win-x86 --self-contained false -p:PublishSingleFile=true -o publish/x86
+          dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish/x64_selfcontained
+          dotnet publish $proj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish/x86_selfcontained
+
+          Copy-Item publish/x64/AgVerse.exe "publish/AgVerse-v$ver-win-x64-portable.exe" -Force
+          Copy-Item publish/x86/AgVerse.exe "publish/AgVerse-v$ver-win-x86-portable.exe" -Force
+          Copy-Item publish/x64_selfcontained/AgVerse.exe "publish/AgVerse-v$ver-win-x64-portable-selfcontained.exe" -Force
+          Copy-Item publish/x86_selfcontained/AgVerse.exe "publish/AgVerse-v$ver-win-x86-portable-selfcontained.exe" -Force
+
+      - name: Build 6 Inno Setup installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = "${{ steps.meta.outputs.ver }}"
+          $iss = "installer/AgVerse_Setup.iss"
+
+          $issArgs = @()
+          if (Select-String -Path $iss -Pattern '#ifndef\s+MyAppVersion' -Quiet) {
+            $issArgs += "/DMyAppVersion=$ver"
+          }
+
+          & $env:ISCC @issArgs /DArch=x64 /DStandalone=1 $iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC x64 standalone failed" }
+          & $env:ISCC @issArgs /DArch=x64 /DStandalone=0 $iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC x64 lightweight failed" }
+          & $env:ISCC @issArgs /DArch=x86 /DStandalone=1 $iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC x86 standalone failed" }
+          & $env:ISCC @issArgs /DArch=x86 /DStandalone=0 $iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC x86 lightweight failed" }
+
+          Copy-Item "installer/Output/AgVerse-Setup-v$ver-x64.exe" "installer/Output/AgVerse-Setup-v$ver-x64-standalone.exe" -Force
+          Copy-Item "installer/Output/AgVerse-Setup-v$ver-x86.exe" "installer/Output/AgVerse-Setup-v$ver-x86-standalone.exe" -Force
+
+          Get-ChildItem installer/Output | Select-Object Name,Length
+
+      - name: Upload assets to GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.ver }}"
+          $onlyInstallers = "${{ steps.meta.outputs.only_installers }}" -eq "true"
+
+          $assets = @(
+            "installer/Output/AgVerse-Setup-v$ver-x64.exe",
+            "installer/Output/AgVerse-Setup-v$ver-x64-standalone.exe",
+            "installer/Output/AgVerse-Setup-v$ver-x64-lightweight.exe",
+            "installer/Output/AgVerse-Setup-v$ver-x86.exe",
+            "installer/Output/AgVerse-Setup-v$ver-x86-standalone.exe",
+            "installer/Output/AgVerse-Setup-v$ver-x86-lightweight.exe"
+          )
+          if (-not $onlyInstallers) {
+            $assets += @(
+              "publish/AgVerse-v$ver-win-x64-portable-selfcontained.exe",
+              "publish/AgVerse-v$ver-win-x64-portable.exe",
+              "publish/AgVerse-v$ver-win-x86-portable-selfcontained.exe",
+              "publish/AgVerse-v$ver-win-x86-portable.exe"
+            )
+          }
+
+          gh release view $tag --repo "${{ github.repository }}" > $null 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo "${{ github.repository }}" --title "AgVerse $tag" --generate-notes
+          }
+
+          gh release upload $tag $assets --repo "${{ github.repository }}" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }

@@ -29,8 +29,8 @@ Official standalone installers and portable single-file binaries are available d
 
 | Architecture | Standalone Setup (~50 MB, Recommended) | Lightweight Setup (~2 MB) | Portable (Lightweight, ~450 KB) | Portable (Self-Contained, ~50 MB) |
 | :--- | :--- | :--- | :--- | :--- |
-| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.1.0-x64.exe](https://github.com/ayush1920/AgVerse/releases) | [AgVerse-Setup-v2.1.0-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases) | `AgVerse-v2.1.0-win-x64-portable.exe` | `AgVerse-v2.1.0-win-x64-portable-selfcontained.exe` |
-| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.1.0-x86.exe](https://github.com/ayush1920/AgVerse/releases) | [AgVerse-Setup-v2.1.0-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases) | `AgVerse-v2.1.0-win-x86-portable.exe` | `AgVerse-v2.1.0-win-x86-portable-selfcontained.exe` |
+| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.2.0-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.2.0-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.2.0-win-x64-portable.exe` | `AgVerse-v2.2.0-win-x64-portable-selfcontained.exe` |
+| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.2.0-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.2.0-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.2.0-win-x86-portable.exe` | `AgVerse-v2.2.0-win-x86-portable-selfcontained.exe` |
 
 > [!TIP]
 > - **Standalone Setup (~50 MB, Recommended)**: Installs the complete self-contained package. Runs on any Windows 10/11 system out-of-the-box without requiring .NET Runtime pre-installed.
@@ -55,6 +55,7 @@ Official standalone installers and portable single-file binaries are available d
   - 🟢 **Default Profile**: Displayed in **Bold Green** in the profile list and token status bar.
   - 🔵 **Other Profiles**: Displayed in **Rich Blue** for clear visual distinction.
 - **Persistent Verbose Mode Toggle**: One-click checkbox to launch Antigravity with full diagnostic conversation logging (`chat.conversationSteps: verbose`), saved across all config roots.
+- **Session Token Bundle Export/Import (`v2`)**: Exports `agverse-session-tokens` `version: 2` bundles with vault metadata (`id`, `project_id`, `poll_mode`, `auth_gen`, `auth_failed`, quota `buckets`) while still importing v2, v1, and raw IDE token files.
 - **Unified Credential Bridge**: Links tokens with desktop widgets so you never log in twice for the same account.
 - **One-Click Desktop Shortcuts**: Generates custom `.lnk` shortcuts to launch any profile directly from your desktop.
 - **Multilingual Support**: Real-time interface translation for English, Portuguese, Spanish, and Russian.

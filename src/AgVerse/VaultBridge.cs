@@ -325,7 +325,18 @@ namespace AgVerse
             return null;
         }
 
-        public static void UpdateOrAddAccount(string email, string? label, string accessToken, string refreshToken, string idToken, long expiresAt, string rawBlob, bool isManualReauth = false)
+        public static void UpdateOrAddAccount(
+            string email,
+            string? label,
+            string accessToken,
+            string refreshToken,
+            string idToken,
+            long expiresAt,
+            string rawBlob,
+            bool isManualReauth = false,
+            string? preferredId = null,
+            string? projectId = null,
+            long? authGen = null)
         {
             try
             {
@@ -385,6 +396,22 @@ namespace AgVerse
                         {
                             existing["Label"] = label;
                         }
+                        if (!string.IsNullOrWhiteSpace(projectId))
+                        {
+                            string? existingProj = existing["ProjectId"]?.ToString();
+                            if (string.IsNullOrWhiteSpace(existingProj) || string.Equals(existingProj, "rising-fact-p41fc", StringComparison.OrdinalIgnoreCase))
+                            {
+                                existing["ProjectId"] = projectId.Trim();
+                            }
+                        }
+                        if (authGen.HasValue && authGen.Value > 0 && !isManualReauth)
+                        {
+                            long currentGen = GetLongOrDefault(existing["AuthGen"], 0);
+                            if (authGen.Value > currentGen)
+                            {
+                                existing["AuthGen"] = authGen.Value;
+                            }
+                        }
 
                         string? syncMode = existing["SyncMode"]?.ToString();
                         if (string.Equals(syncMode, "full_sync", StringComparison.OrdinalIgnoreCase))
@@ -415,12 +442,23 @@ namespace AgVerse
                             return false;
                         }
 
+                        string newId = Guid.NewGuid().ToString("N").Substring(0, 8);
+                        if (!string.IsNullOrWhiteSpace(preferredId))
+                        {
+                            string candidateId = preferredId.Trim();
+                            bool idTaken = vault.Any(v => v is JsonObject vo && string.Equals(vo["Id"]?.ToString(), candidateId, StringComparison.OrdinalIgnoreCase));
+                            if (!idTaken)
+                            {
+                                newId = candidateId;
+                            }
+                        }
+
                         var newAcc = new JsonObject
                         {
-                            ["Id"] = Guid.NewGuid().ToString("N").Substring(0, 8),
+                            ["Id"] = newId,
                             ["Email"] = email,
                             ["Label"] = !string.IsNullOrWhiteSpace(label) ? label : email.Split('@')[0],
-                            ["ProjectId"] = "rising-fact-p41fc",
+                            ["ProjectId"] = !string.IsNullOrWhiteSpace(projectId) ? projectId.Trim() : "rising-fact-p41fc",
                             ["IsActive"] = (vault.Count == 0),
                             ["IsVisible"] = true,
                             ["AuthFailed"] = false,
@@ -443,6 +481,10 @@ namespace AgVerse
                             ["AWeekly"] = 1.0,
                             ["AWeeklyReset"] = "--"
                         };
+                        if (authGen.HasValue && authGen.Value > 0)
+                        {
+                            newAcc["AuthGen"] = authGen.Value;
+                        }
                         vault.Add(newAcc);
                     }
 

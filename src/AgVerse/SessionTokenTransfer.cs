@@ -34,7 +34,7 @@ namespace AgVerse
     public static class SessionTokenTransfer
     {
         public const string FormatId = "agverse-session-tokens";
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
 
         public static string DefaultIdeTokenPath =>
             Path.Combine(AntigravityCore.RealUserHome, ".gemini", "jetski-standalone-oauth-token");
@@ -70,7 +70,8 @@ namespace AgVerse
                     return (false, $"Profile '{profileName}' does not have a saved session token yet. Sign in or refresh token first.", 0);
                 }
 
-                var entry = BuildExportEntry(profileName, profilePath, tokenFile, VaultBridge.IsProfileActiveInIde(profileName, profilePath));
+                var vault = VaultBridge.LoadVaultJson();
+                var entry = BuildExportEntry(vault, profileName, profilePath, tokenFile, VaultBridge.IsProfileActiveInIde(profileName, profilePath));
                 if (entry == null)
                 {
                     return (false, $"Session token for '{profileName}' is empty or unreadable.", 0);
@@ -92,6 +93,7 @@ namespace AgVerse
                 var entries = new List<JsonObject>();
                 var seenEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+                var vault = VaultBridge.LoadVaultJson();
                 if (Directory.Exists(AntigravityCore.ProfilesDir))
                 {
                     foreach (string dir in Directory.GetDirectories(AntigravityCore.ProfilesDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
@@ -103,7 +105,7 @@ namespace AgVerse
                         string tokenFile = TokenService.GetTokenFilePath(dir);
                         if (!File.Exists(tokenFile)) continue;
 
-                        var entry = BuildExportEntry(name, dir, tokenFile, VaultBridge.IsProfileActiveInIde(name, dir));
+                        var entry = BuildExportEntry(vault, name, dir, tokenFile, VaultBridge.IsProfileActiveInIde(name, dir));
                         if (entry != null)
                         {
                             entries.Add(entry);
@@ -116,7 +118,7 @@ namespace AgVerse
                 // Also include Default IDE token if it belongs to an account not already in a profile folder
                 if (File.Exists(DefaultIdeTokenPath))
                 {
-                    var defEntry = BuildExportEntry("Default", null, DefaultIdeTokenPath, isDefault: true);
+                    var defEntry = BuildExportEntry(vault, "Default", null, DefaultIdeTokenPath, isDefault: true);
                     if (defEntry != null)
                     {
                         string? defEmail = defEntry["email"]?.ToString();
@@ -150,7 +152,8 @@ namespace AgVerse
                     return (false, "No default Antigravity IDE session token was found on this machine.", 0);
                 }
 
-                var entry = BuildExportEntry("Default", null, DefaultIdeTokenPath, isDefault: true);
+                var vault = VaultBridge.LoadVaultJson();
+                var entry = BuildExportEntry(vault, "Default", null, DefaultIdeTokenPath, isDefault: true);
                 if (entry == null)
                 {
                     return (false, "Default Antigravity IDE session token is empty or unreadable.", 0);
@@ -279,14 +282,17 @@ namespace AgVerse
             string? ProfileName,
             string? EmailHint,
             bool IsDefault,
-            JsonObject TokenObject);
+            JsonObject TokenObject,
+            string? Id = null,
+            string? ProjectId = null,
+            long? AuthGen = null);
 
         private static List<ParsedImportEntry> ParseImportEntries(JsonNode? root, string fallbackFileName)
         {
             var result = new List<ParsedImportEntry>();
             if (root is not JsonObject obj) return result;
 
-            // Format 1: AgVerse bundle { "format": "agverse-session-tokens", "profiles": [ ... ] }
+            // Format 1: AgVerse bundle { "format": "agverse-session-tokens", "version": 1|2, "profiles": [ ... ] }
             if (obj["profiles"] is JsonArray arr)
             {
                 foreach (var item in arr)
@@ -294,11 +300,17 @@ namespace AgVerse
                     if (item is not JsonObject pObj) continue;
                     if (pObj["token"] is JsonObject tokObj && HasTokenCredentials(tokObj))
                     {
+                        string? name = pObj["profile_name"]?.ToString();
+                        if (string.IsNullOrWhiteSpace(name)) name = pObj["label"]?.ToString();
+                        long? authGen = TryGetLong(pObj["auth_gen"]);
                         result.Add(new ParsedImportEntry(
-                            pObj["profile_name"]?.ToString(),
+                            name,
                             pObj["email"]?.ToString(),
-                            pObj["is_default"]?.GetValue<bool>() == true,
-                            tokObj.DeepClone().AsObject()));
+                            TryGetBool(pObj["is_default"], false),
+                            tokObj.DeepClone().AsObject(),
+                            CleanOptionalString(pObj["id"]),
+                            CleanOptionalString(pObj["project_id"]),
+                            authGen.HasValue && authGen.Value > 0 ? authGen : null));
                     }
                 }
                 return result;
@@ -309,11 +321,17 @@ namespace AgVerse
             {
                 if (HasTokenCredentials(innerTok))
                 {
+                    string? name = obj["profile_name"]?.ToString();
+                    if (string.IsNullOrWhiteSpace(name)) name = obj["label"]?.ToString();
+                    long? authGen = TryGetLong(obj["auth_gen"]);
                     result.Add(new ParsedImportEntry(
-                        obj["profile_name"]?.ToString(),
+                        name,
                         obj["email"]?.ToString(),
-                        obj["is_default"]?.GetValue<bool>() == true,
-                        innerTok.DeepClone().AsObject()));
+                        TryGetBool(obj["is_default"], false),
+                        innerTok.DeepClone().AsObject(),
+                        CleanOptionalString(obj["id"]),
+                        CleanOptionalString(obj["project_id"]),
+                        authGen.HasValue && authGen.Value > 0 ? authGen : null));
                 }
                 return result;
             }
@@ -401,7 +419,18 @@ namespace AgVerse
                     File.WriteAllText(existingTokenFile, rawBlob, new UTF8Encoding(false));
                     if (VaultBridge.IsValidEmail(email))
                     {
-                        VaultBridge.UpdateOrAddAccount(email!, existingProfileName, accessToken, refreshToken, idToken, importedExpUnix, rawBlob);
+                        VaultBridge.UpdateOrAddAccount(
+                            email!,
+                            existingProfileName,
+                            accessToken,
+                            refreshToken,
+                            idToken,
+                            importedExpUnix,
+                            rawBlob,
+                            isManualReauth: false,
+                            preferredId: entry.Id,
+                            projectId: entry.ProjectId,
+                            authGen: entry.AuthGen);
                     }
 
                     bool refreshed = false;
@@ -433,7 +462,18 @@ namespace AgVerse
 
             if (VaultBridge.IsValidEmail(email))
             {
-                VaultBridge.UpdateOrAddAccount(email!, desiredName, accessToken, refreshToken, idToken, importedExpUnix, rawBlob);
+                VaultBridge.UpdateOrAddAccount(
+                    email!,
+                    desiredName,
+                    accessToken,
+                    refreshToken,
+                    idToken,
+                    importedExpUnix,
+                    rawBlob,
+                    isManualReauth: false,
+                    preferredId: entry.Id,
+                    projectId: entry.ProjectId,
+                    authGen: entry.AuthGen);
             }
 
             bool refreshedNew = false;
@@ -530,7 +570,7 @@ namespace AgVerse
             return string.IsNullOrWhiteSpace(res) ? "ImportedProfile" : res;
         }
 
-        private static JsonObject? BuildExportEntry(string profileName, string? profilePath, string tokenFile, bool isDefault)
+        private static JsonObject? BuildExportEntry(JsonArray vault, string profileName, string? profilePath, string tokenFile, bool isDefault)
         {
             try
             {
@@ -554,18 +594,208 @@ namespace AgVerse
                     tokNode["id_token_email"] = email;
                 }
 
-                return new JsonObject
+                JsonObject? vaultAcc = FindVaultAccountForExport(vault, email, isDefault ? null : profileName);
+
+                var entry = new JsonObject();
+                string? id = CleanOptionalString(vaultAcc?["Id"]);
+                if (id != null) entry["id"] = id;
+
+                entry["profile_name"] = profileName;
+                entry["email"] = VaultBridge.IsValidEmail(email) ? email : "";
+                entry["is_default"] = isDefault;
+                entry["project_id"] = CleanOptionalString(vaultAcc?["ProjectId"]) ?? "rising-fact-p41fc";
+
+                string? normalizedPollMode = NormalizePollMode(
+                    CleanOptionalString(vaultAcc?["PollMode"]) ?? CleanOptionalString(vaultAcc?["PollSource"]));
+                if (normalizedPollMode != null) entry["poll_mode"] = normalizedPollMode;
+
+                long authGen = TryGetLong(vaultAcc?["AuthGen"]) ?? 0;
+                entry["auth_gen"] = authGen > 0 ? authGen : 1;
+                entry["auth_failed"] = TryGetBool(vaultAcc?["AuthFailed"], false);
+                entry["auth_error"] = CleanOptionalString(vaultAcc?["AuthError"]) ?? "";
+                entry["auth_error_url"] = CleanOptionalString(vaultAcc?["AuthErrorUrl"]) ?? "";
+
+                string? quotaUpdatedAt = CleanOptionalString(vaultAcc?["QuotaUpdatedAt"]);
+                if (quotaUpdatedAt != null) entry["quota_updated_at"] = quotaUpdatedAt;
+
+                if (vaultAcc != null)
                 {
-                    ["profile_name"] = profileName,
-                    ["email"] = VaultBridge.IsValidEmail(email) ? email : "",
-                    ["is_default"] = isDefault,
-                    ["token"] = tokNode
-                };
+                    var buckets = BuildExportBuckets(vaultAcc);
+                    if (buckets != null && buckets.Count > 0)
+                    {
+                        entry["buckets"] = buckets;
+                    }
+                }
+
+                entry["token"] = tokNode;
+                return entry;
             }
             catch
             {
                 return null;
             }
+        }
+
+        private static JsonObject? FindVaultAccountForExport(JsonArray vault, string? email, string? profileName)
+        {
+            if (VaultBridge.IsValidEmail(email))
+            {
+                var byEmail = VaultBridge.FindAccount(vault, email, null);
+                if (byEmail != null) return byEmail;
+            }
+
+            if (!string.IsNullOrWhiteSpace(profileName))
+            {
+                var byLabel = VaultBridge.FindAccount(vault, null, profileName);
+                if (byLabel != null)
+                {
+                    string? vEmail = byLabel["Email"]?.ToString();
+                    if (!VaultBridge.IsValidEmail(email) || !VaultBridge.IsValidEmail(vEmail) ||
+                        string.Equals(vEmail, email, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return byLabel;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static string? NormalizePollMode(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            string t = raw.Trim();
+            if (t.Equals("local", StringComparison.OrdinalIgnoreCase) || t.Equals("local_poll", StringComparison.OrdinalIgnoreCase))
+                return "local";
+            if (t.Equals("server", StringComparison.OrdinalIgnoreCase) || t.Equals("server_poll", StringComparison.OrdinalIgnoreCase))
+                return "server";
+            return null;
+        }
+
+        private static JsonArray? BuildExportBuckets(JsonObject vaultAcc)
+        {
+            bool hasRealData =
+                CleanOptionalString(vaultAcc["QuotaUpdatedAt"]) != null ||
+                CleanOptionalString(vaultAcc["GFiveHResetAt"]) != null ||
+                CleanOptionalString(vaultAcc["GWeeklyResetAt"]) != null ||
+                CleanOptionalString(vaultAcc["CFiveHResetAt"]) != null ||
+                CleanOptionalString(vaultAcc["CWeeklyResetAt"]) != null ||
+                CleanOptionalString(vaultAcc["AWeeklyResetAt"]) != null ||
+                HasNonPlaceholderReset(vaultAcc["GFiveHReset"]) ||
+                HasNonPlaceholderReset(vaultAcc["GWeeklyReset"]) ||
+                HasNonPlaceholderReset(vaultAcc["CFiveHReset"]) ||
+                HasNonPlaceholderReset(vaultAcc["CWeeklyReset"]) ||
+                HasNonPlaceholderReset(vaultAcc["AWeeklyReset"]) ||
+                (TryGetDouble(vaultAcc["GFiveH"]) ?? 1.0) < 0.9999 ||
+                (TryGetDouble(vaultAcc["GWeekly"]) ?? 1.0) < 0.9999 ||
+                (TryGetDouble(vaultAcc["CFiveH"]) ?? 1.0) < 0.9999 ||
+                (TryGetDouble(vaultAcc["CWeekly"]) ?? 1.0) < 0.9999 ||
+                (TryGetDouble(vaultAcc["AWeekly"]) ?? 1.0) < 0.9999;
+
+            if (!hasRealData) return null;
+
+            var arr = new JsonArray();
+            if (TryGetBool(vaultAcc["HasGemini"], true))
+            {
+                arr.Add(MakeBucket("gemini", "5h", "Gemini Models", TryGetDouble(vaultAcc["GFiveH"]) ?? 1.0, CleanOptionalString(vaultAcc["GFiveHResetAt"])));
+                arr.Add(MakeBucket("gemini", "weekly", "Gemini Models", TryGetDouble(vaultAcc["GWeekly"]) ?? 1.0, CleanOptionalString(vaultAcc["GWeeklyResetAt"])));
+            }
+            if (TryGetBool(vaultAcc["HasClaude"], true))
+            {
+                arr.Add(MakeBucket("claude", "5h", "Claude & GPT", TryGetDouble(vaultAcc["CFiveH"]) ?? 1.0, CleanOptionalString(vaultAcc["CFiveHResetAt"])));
+                arr.Add(MakeBucket("claude", "weekly", "Claude & GPT", TryGetDouble(vaultAcc["CWeekly"]) ?? 1.0, CleanOptionalString(vaultAcc["CWeeklyResetAt"])));
+            }
+            if (TryGetBool(vaultAcc["HasArgon"], false))
+            {
+                arr.Add(MakeBucket("argon", "weekly", "Gemini 4 Argon", TryGetDouble(vaultAcc["AWeekly"]) ?? 1.0, CleanOptionalString(vaultAcc["AWeeklyResetAt"])));
+            }
+            return arr;
+        }
+
+        private static JsonObject MakeBucket(string groupKey, string windowKey, string displayName, double fraction, string? resetAt)
+        {
+            double clamped = double.IsNaN(fraction) || double.IsInfinity(fraction) ? 0.0 : Math.Clamp(fraction, 0.0, 1.0);
+            var obj = new JsonObject
+            {
+                ["group_key"] = groupKey,
+                ["window_key"] = windowKey,
+                ["display_name"] = displayName,
+                ["remaining_fraction"] = clamped
+            };
+            obj["reset_at"] = resetAt;
+            return obj;
+        }
+
+        private static bool HasNonPlaceholderReset(JsonNode? node)
+        {
+            string? s = CleanOptionalString(node);
+            return s != null && s != "--";
+        }
+
+        private static string? CleanOptionalString(JsonNode? node)
+        {
+            if (node == null) return null;
+            try
+            {
+                string s = node.ToString().Trim();
+                return s.Length > 0 ? s : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool TryGetBool(JsonNode? node, bool defaultValue)
+        {
+            if (node == null) return defaultValue;
+            try
+            {
+                if (node is JsonValue val)
+                {
+                    if (val.TryGetValue<bool>(out bool b)) return b;
+                    if (val.TryGetValue<string>(out string? s) && bool.TryParse(s, out bool parsed)) return parsed;
+                    if (val.TryGetValue<int>(out int i)) return i != 0;
+                }
+            }
+            catch { }
+            return defaultValue;
+        }
+
+        private static long? TryGetLong(JsonNode? node)
+        {
+            if (node == null) return null;
+            try
+            {
+                if (node is JsonValue val)
+                {
+                    if (val.TryGetValue<long>(out long l)) return l;
+                    if (val.TryGetValue<int>(out int i)) return i;
+                    if (val.TryGetValue<string>(out string? s) &&
+                        long.TryParse(s, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long parsed))
+                        return parsed;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static double? TryGetDouble(JsonNode? node)
+        {
+            if (node == null) return null;
+            try
+            {
+                if (node is JsonValue val)
+                {
+                    if (val.TryGetValue<double>(out double d)) return d;
+                    if (val.TryGetValue<int>(out int i)) return i;
+                    if (val.TryGetValue<string>(out string? s) &&
+                        double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsed))
+                        return parsed;
+                }
+            }
+            catch { }
+            return null;
         }
 
         private static void WriteExportFile(string outputPath, List<JsonObject> entries)
