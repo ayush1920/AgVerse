@@ -255,7 +255,7 @@ namespace AgVerse
                     try
                     {
                         long expUnix = new DateTimeOffset(expiryUtc).ToUnixTimeSeconds();
-                        VaultBridge.UpdateOrAddAccount(email, profileName, newAccessToken, newRefreshToken ?? refreshToken, idToken ?? "", expUnix, rawBlob);
+                        VaultBridge.UpdateOrAddAccount(email, profileName, newAccessToken, newRefreshToken ?? refreshToken, idToken ?? "", expUnix, rawBlob, isManualReauth: false);
                     }
                     catch { }
                 }
@@ -466,7 +466,7 @@ namespace AgVerse
                     try
                     {
                         long expUnix = new DateTimeOffset(expiryUtc).ToUnixTimeSeconds();
-                        VaultBridge.UpdateOrAddAccount(resolvedEmail!, profileName, accessToken, refreshToken, idToken, expUnix, rawBlob);
+                        VaultBridge.UpdateOrAddAccount(resolvedEmail!, profileName, accessToken, refreshToken, idToken, expUnix, rawBlob, isManualReauth: true);
                     }
                     catch { }
                 }

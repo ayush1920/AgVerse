@@ -129,6 +129,80 @@ namespace AgVerse
             return changed;
         }
 
+        private static long GetLongOrDefault(JsonNode? node, long defaultValue = 0)
+        {
+            if (node == null) return defaultValue;
+            try
+            {
+                if (node is JsonValue val)
+                {
+                    if (val.TryGetValue<long>(out long l)) return l;
+                    if (val.TryGetValue<int>(out int i)) return i;
+                    if (val.TryGetValue<double>(out double d) && !double.IsNaN(d) && !double.IsInfinity(d) && d >= long.MinValue && d <= long.MaxValue)
+                    {
+                        return (long)d;
+                    }
+                    if (val.TryGetValue<string>(out string? s) &&
+                        long.TryParse(s, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long parsed))
+                    {
+                        return parsed;
+                    }
+                }
+                else if (long.TryParse(node.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long parsedFallback))
+                {
+                    return parsedFallback;
+                }
+            }
+            catch { }
+            return defaultValue;
+        }
+
+        private static JsonArray LoadVaultJsonUnlocked(out bool readOk)
+        {
+            if (!File.Exists(VaultPath))
+            {
+                readOk = true;
+                return new JsonArray();
+            }
+
+            try
+            {
+                byte[] enc = File.ReadAllBytes(VaultPath);
+                byte[] dec = ProtectedData.Unprotect(enc, null, DataProtectionScope.CurrentUser);
+                string json = Encoding.UTF8.GetString(dec);
+                var node = JsonNode.Parse(json);
+                if (node is JsonArray arr)
+                {
+                    readOk = true;
+                    return arr;
+                }
+            }
+            catch { }
+
+            readOk = false;
+            return new JsonArray();
+        }
+
+        private static bool SaveVaultJsonUnlocked(JsonArray array)
+        {
+            try
+            {
+                Directory.CreateDirectory(VaultDir);
+                string json = array.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+                byte[] raw = Encoding.UTF8.GetBytes(json);
+                byte[] enc = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser);
+
+                string tmpPath = VaultPath + ".tmp";
+                File.WriteAllBytes(tmpPath, enc);
+                File.Move(tmpPath, VaultPath, overwrite: true);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static JsonArray LoadVaultJson()
         {
             if (!File.Exists(VaultPath)) return new JsonArray();
@@ -141,11 +215,7 @@ namespace AgVerse
                     try { locked = mutex.WaitOne(2500); }
                     catch (System.Threading.AbandonedMutexException) { locked = true; }
 
-                    byte[] enc = File.ReadAllBytes(VaultPath);
-                    byte[] dec = ProtectedData.Unprotect(enc, null, DataProtectionScope.CurrentUser);
-                    string json = Encoding.UTF8.GetString(dec);
-                    var node = JsonNode.Parse(json);
-                    if (node is JsonArray arr) return arr;
+                    return LoadVaultJsonUnlocked(out _);
                 }
                 finally
                 {
@@ -160,11 +230,6 @@ namespace AgVerse
         {
             try
             {
-                Directory.CreateDirectory(VaultDir);
-                string json = array.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
-                byte[] raw = Encoding.UTF8.GetBytes(json);
-                byte[] enc = ProtectedData.Protect(raw, null, DataProtectionScope.CurrentUser);
-
                 using var mutex = new System.Threading.Mutex(false, VaultMutexName);
                 bool locked = false;
                 try
@@ -172,9 +237,9 @@ namespace AgVerse
                     try { locked = mutex.WaitOne(2500); }
                     catch (System.Threading.AbandonedMutexException) { locked = true; }
 
-                    string tmpPath = VaultPath + ".tmp";
-                    File.WriteAllBytes(tmpPath, enc);
-                    File.Move(tmpPath, VaultPath, overwrite: true);
+                    if (!locked) return;
+
+                    SaveVaultJsonUnlocked(array);
                 }
                 finally
                 {
@@ -182,6 +247,37 @@ namespace AgVerse
                 }
             }
             catch { }
+        }
+
+        public static bool UpdateVault(Func<JsonArray, bool> mutator)
+        {
+            try
+            {
+                using var mutex = new System.Threading.Mutex(false, VaultMutexName);
+                bool locked = false;
+                try
+                {
+                    try { locked = mutex.WaitOne(2500); }
+                    catch (System.Threading.AbandonedMutexException) { locked = true; }
+
+                    if (!locked) return false;
+
+                    var vault = LoadVaultJsonUnlocked(out bool readOk);
+                    if (!readOk) return false;
+
+                    if (!mutator(vault)) return false;
+
+                    return SaveVaultJsonUnlocked(vault);
+                }
+                finally
+                {
+                    if (locked) mutex.ReleaseMutex();
+                }
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public static JsonObject? FindAccount(JsonArray vault, string? email, string? profileName)
@@ -229,7 +325,7 @@ namespace AgVerse
             return null;
         }
 
-        public static void UpdateOrAddAccount(string email, string? label, string accessToken, string refreshToken, string idToken, long expiresAt, string rawBlob)
+        public static void UpdateOrAddAccount(string email, string? label, string accessToken, string refreshToken, string idToken, long expiresAt, string rawBlob, bool isManualReauth = false)
         {
             try
             {
@@ -254,83 +350,110 @@ namespace AgVerse
                     }
                 }
 
-                var vault = LoadVaultJson();
-                RepairPlaceholderEmails(vault);
-
-                // Match by valid email first; only fall back to label when repairing an account without a conflicting valid email
-                JsonObject? existing = IsValidEmail(email) ? FindAccount(vault, email, null) : null;
-                if (existing == null && !string.IsNullOrWhiteSpace(label))
+                bool saved = UpdateVault(vault =>
                 {
-                    var byLabel = FindAccount(vault, null, label);
-                    if (byLabel != null)
+                    RepairPlaceholderEmails(vault);
+
+                    // Match by valid email first; only fall back to label when repairing an account without a conflicting valid email
+                    JsonObject? existing = IsValidEmail(email) ? FindAccount(vault, email, null) : null;
+                    if (existing == null && !string.IsNullOrWhiteSpace(label))
                     {
-                        string? existingEmail = byLabel["Email"]?.ToString();
-                        if (!IsValidEmail(existingEmail) || string.Equals(existingEmail, email, StringComparison.OrdinalIgnoreCase))
+                        var byLabel = FindAccount(vault, null, label);
+                        if (byLabel != null)
                         {
-                            existing = byLabel;
+                            string? existingEmail = byLabel["Email"]?.ToString();
+                            if (!IsValidEmail(existingEmail) || string.Equals(existingEmail, email, StringComparison.OrdinalIgnoreCase))
+                            {
+                                existing = byLabel;
+                            }
                         }
                     }
-                }
 
-                if (existing != null)
+                    if (existing != null)
+                    {
+                        if (IsValidEmail(email) && !IsValidEmail(existing["Email"]?.ToString()))
+                        {
+                            existing["Email"] = email;
+                        }
+                        existing["AccessToken"] = accessToken;
+                        if (!string.IsNullOrEmpty(refreshToken)) existing["RefreshToken"] = refreshToken;
+                        if (!string.IsNullOrEmpty(idToken)) existing["IdToken"] = idToken;
+                        existing["ExpiresAt"] = expiresAt;
+                        existing["RawBlob"] = rawBlob;
+                        existing["AuthFailed"] = false;
+                        if (!string.IsNullOrWhiteSpace(label) && string.IsNullOrWhiteSpace(existing["Label"]?.ToString()))
+                        {
+                            existing["Label"] = label;
+                        }
+
+                        string? syncMode = existing["SyncMode"]?.ToString();
+                        if (string.Equals(syncMode, "full_sync", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string nowIso = DateTime.UtcNow.ToString("o");
+                            existing["TokenUpdatedAt"] = nowIso;
+                            existing["UpdatedAt"] = nowIso;
+                            existing["RefreshOrigin"] = isManualReauth ? "manual_reauth" : "routine";
+                            if (isManualReauth)
+                            {
+                                long currentGen = GetLongOrDefault(existing["AuthGen"], 0);
+                                existing["AuthGen"] = currentGen + 1;
+                            }
+
+                            string? syncState = existing["SyncState"]?.ToString();
+                            if (!string.Equals(syncState, "purge_pending", StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(syncState, "detached_remote_deleted", StringComparison.OrdinalIgnoreCase))
+                            {
+                                existing["SyncState"] = "dirty_local";
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (!IsValidEmail(email))
+                        {
+                            // Refuse to create a broken vault record with "Unknown email"
+                            return false;
+                        }
+
+                        var newAcc = new JsonObject
+                        {
+                            ["Id"] = Guid.NewGuid().ToString("N").Substring(0, 8),
+                            ["Email"] = email,
+                            ["Label"] = !string.IsNullOrWhiteSpace(label) ? label : email.Split('@')[0],
+                            ["ProjectId"] = "rising-fact-p41fc",
+                            ["IsActive"] = (vault.Count == 0),
+                            ["IsVisible"] = true,
+                            ["AuthFailed"] = false,
+                            ["AccessToken"] = accessToken,
+                            ["RefreshToken"] = refreshToken,
+                            ["IdToken"] = idToken,
+                            ["ExpiresAt"] = expiresAt,
+                            ["RawBlob"] = rawBlob,
+                            ["HasGemini"] = true,
+                            ["HasClaude"] = true,
+                            ["GFiveH"] = 1.0,
+                            ["GWeekly"] = 1.0,
+                            ["GFiveHReset"] = "--",
+                            ["GWeeklyReset"] = "--",
+                            ["CFiveH"] = 1.0,
+                            ["CWeekly"] = 1.0,
+                            ["CFiveHReset"] = "--",
+                            ["CWeeklyReset"] = "--",
+                            ["HasArgon"] = false,
+                            ["AWeekly"] = 1.0,
+                            ["AWeeklyReset"] = "--"
+                        };
+                        vault.Add(newAcc);
+                    }
+
+                    return true;
+                });
+
+                if (saved)
                 {
-                    if (IsValidEmail(email) && !IsValidEmail(existing["Email"]?.ToString()))
-                    {
-                        existing["Email"] = email;
-                    }
-                    existing["AccessToken"] = accessToken;
-                    if (!string.IsNullOrEmpty(refreshToken)) existing["RefreshToken"] = refreshToken;
-                    if (!string.IsNullOrEmpty(idToken)) existing["IdToken"] = idToken;
-                    existing["ExpiresAt"] = expiresAt;
-                    existing["RawBlob"] = rawBlob;
-                    existing["AuthFailed"] = false;
-                    if (!string.IsNullOrWhiteSpace(label) && string.IsNullOrWhiteSpace(existing["Label"]?.ToString()))
-                    {
-                        existing["Label"] = label;
-                    }
+                    RegisterProfilesDir(AntigravityCore.ProfilesDir);
+                    TriggerRainmeterSync();
                 }
-                else
-                {
-                    if (!IsValidEmail(email))
-                    {
-                        // Refuse to create a broken vault record with "Unknown email"
-                        return;
-                    }
-
-                    var newAcc = new JsonObject
-                    {
-                        ["Id"] = Guid.NewGuid().ToString("N").Substring(0, 8),
-                        ["Email"] = email,
-                        ["Label"] = !string.IsNullOrWhiteSpace(label) ? label : email.Split('@')[0],
-                        ["ProjectId"] = "rising-fact-p41fc",
-                        ["IsActive"] = (vault.Count == 0),
-                        ["IsVisible"] = true,
-                        ["AuthFailed"] = false,
-                        ["AccessToken"] = accessToken,
-                        ["RefreshToken"] = refreshToken,
-                        ["IdToken"] = idToken,
-                        ["ExpiresAt"] = expiresAt,
-                        ["RawBlob"] = rawBlob,
-                        ["HasGemini"] = true,
-                        ["HasClaude"] = true,
-                        ["GFiveH"] = 1.0,
-                        ["GWeekly"] = 1.0,
-                        ["GFiveHReset"] = "--",
-                        ["GWeeklyReset"] = "--",
-                        ["CFiveH"] = 1.0,
-                        ["CWeekly"] = 1.0,
-                        ["CFiveHReset"] = "--",
-                        ["CWeeklyReset"] = "--",
-                        ["HasArgon"] = false,
-                        ["AWeekly"] = 1.0,
-                        ["AWeeklyReset"] = "--"
-                    };
-                    vault.Add(newAcc);
-                }
-
-                SaveVaultJson(vault);
-                RegisterProfilesDir(AntigravityCore.ProfilesDir);
-                TriggerRainmeterSync();
             }
             catch { }
         }
@@ -393,16 +516,28 @@ namespace AgVerse
                 var (email, hasToken, _, _) = TokenService.GetTokenSummary(profilePath);
                 string? validEmail = hasToken && IsValidEmail(email) ? email : null;
 
-                var vault = LoadVaultJson();
-                bool repaired = RepairPlaceholderEmails(vault);
-                JsonObject? target = FindAccount(vault, validEmail, profileName);
-                if (target == null)
+                bool found = false;
+                string? rawBlob = null;
+                bool saved = UpdateVault(vault =>
                 {
-                    if (repaired) SaveVaultJson(vault);
+                    bool repaired = RepairPlaceholderEmails(vault);
+                    JsonObject? target = FindAccount(vault, validEmail, profileName);
+                    if (target == null)
+                    {
+                        return repaired;
+                    }
+
+                    found = true;
+                    rawBlob = MarkAccountActive(vault, target);
+                    return true;
+                });
+
+                if (!saved || !found)
+                {
                     return false;
                 }
 
-                ActivateVaultObject(vault, target, profilePath);
+                ActivateAfterVaultSave(rawBlob, profilePath);
                 return true;
             }
             catch
@@ -415,20 +550,33 @@ namespace AgVerse
         {
             try
             {
-                var vault = LoadVaultJson();
-                bool repaired = RepairPlaceholderEmails(vault);
-                JsonObject? target = FindAccount(vault, emailOrProfileName, emailOrProfileName);
-                if (target == null)
+                bool found = false;
+                string? rawBlob = null;
+                string? profPath = null;
+                bool saved = UpdateVault(vault =>
                 {
-                    if (repaired) SaveVaultJson(vault);
+                    bool repaired = RepairPlaceholderEmails(vault);
+                    JsonObject? target = FindAccount(vault, emailOrProfileName, emailOrProfileName);
+                    if (target == null)
+                    {
+                        return repaired;
+                    }
+
+                    found = true;
+                    string? label = target["Label"]?.ToString();
+                    profPath = !string.IsNullOrEmpty(label)
+                        ? Path.Combine(AntigravityCore.ProfilesDir, label)
+                        : null;
+                    rawBlob = MarkAccountActive(vault, target);
+                    return true;
+                });
+
+                if (!saved || !found)
+                {
                     return false;
                 }
 
-                string? label = target["Label"]?.ToString();
-                string? profPath = !string.IsNullOrEmpty(label)
-                    ? Path.Combine(AntigravityCore.ProfilesDir, label)
-                    : null;
-                ActivateVaultObject(vault, target, profPath);
+                ActivateAfterVaultSave(rawBlob, profPath);
                 return true;
             }
             catch
@@ -437,7 +585,7 @@ namespace AgVerse
             }
         }
 
-        private static void ActivateVaultObject(JsonArray vault, JsonObject target, string? profilePath)
+        private static string? MarkAccountActive(JsonArray vault, JsonObject target)
         {
             string? targetEmail = target["Email"]?.ToString();
             bool hasValidTargetEmail = IsValidEmail(targetEmail);
@@ -450,9 +598,11 @@ namespace AgVerse
                 }
             }
 
-            SaveVaultJson(vault);
+            return target["RawBlob"]?.ToString();
+        }
 
-            string? rawBlob = target["RawBlob"]?.ToString();
+        private static void ActivateAfterVaultSave(string? rawBlob, string? profilePath)
+        {
             if (string.IsNullOrEmpty(rawBlob) && !string.IsNullOrEmpty(profilePath))
             {
                 string tokenFile = TokenService.GetTokenFilePath(profilePath);
@@ -523,12 +673,16 @@ namespace AgVerse
                     }
                 }
 
-                var vault = LoadVaultJson();
-                JsonObject? target = FindAccount(vault, IsValidEmail(email) ? email : null, profileName);
-                if (target != null)
+                bool removed = UpdateVault(vault =>
                 {
+                    JsonObject? target = FindAccount(vault, IsValidEmail(email) ? email : null, profileName);
+                    if (target == null) return false;
                     vault.Remove(target);
-                    SaveVaultJson(vault);
+                    return true;
+                });
+
+                if (removed)
+                {
                     TriggerRainmeterSync();
                 }
             }
@@ -539,7 +693,6 @@ namespace AgVerse
         {
             try
             {
-                var vault = LoadVaultJson();
                 string? email = null;
                 if (Directory.Exists(newProfilePath))
                 {
@@ -547,11 +700,16 @@ namespace AgVerse
                     if (hasToken && IsValidEmail(tEmail)) email = tEmail;
                 }
 
-                JsonObject? acc = FindAccount(vault, email, oldProfileName);
-                if (acc != null)
+                bool renamed = UpdateVault(vault =>
                 {
+                    JsonObject? acc = FindAccount(vault, email, oldProfileName);
+                    if (acc == null) return false;
                     acc["Label"] = newProfileName;
-                    SaveVaultJson(vault);
+                    return true;
+                });
+
+                if (renamed)
+                {
                     TriggerRainmeterSync();
                 }
             }
@@ -622,9 +780,15 @@ namespace AgVerse
                     string? repairedEmail = IsValidEmail(currentEmail) ? currentEmail : TryExtractEmailFromVaultItem(acc);
                     if (IsValidEmail(repairedEmail))
                     {
-                        acc["Email"] = repairedEmail;
-                        SaveVaultJson(vault);
-                        currentEmail ??= repairedEmail;
+                        string emailToRepair = repairedEmail!;
+                        UpdateVault(latestVault =>
+                        {
+                            JsonObject? latestAcc = FindAccount(latestVault, emailToRepair, profileName);
+                            if (latestAcc == null || IsValidEmail(latestAcc["Email"]?.ToString())) return false;
+                            latestAcc["Email"] = emailToRepair;
+                            return true;
+                        });
+                        currentEmail ??= emailToRepair;
                     }
                 }
 
@@ -689,11 +853,7 @@ namespace AgVerse
                 RegisterProfilesDir(AntigravityCore.ProfilesDir);
                 if (!Directory.Exists(AntigravityCore.ProfilesDir)) return;
 
-                var initialVault = LoadVaultJson();
-                if (RepairPlaceholderEmails(initialVault))
-                {
-                    SaveVaultJson(initialVault);
-                }
+                UpdateVault(vault => RepairPlaceholderEmails(vault));
 
                 // 1. Sync any existing profile tokens with vault
                 foreach (string profDir in Directory.GetDirectories(AntigravityCore.ProfilesDir))
