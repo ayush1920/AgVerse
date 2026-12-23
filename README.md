@@ -29,8 +29,8 @@ Official standalone installers and portable single-file binaries are available d
 
 | Architecture | Standalone Setup (~50 MB, Recommended) | Lightweight Setup (~2 MB) | Portable (Lightweight, ~450 KB) | Portable (Self-Contained, ~50 MB) |
 | :--- | :--- | :--- | :--- | :--- |
-| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.0-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.0-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.0-win-x64-portable.exe` | `AgVerse-v2.3.0-win-x64-portable-selfcontained.exe` |
-| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.0-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.0-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.0-win-x86-portable.exe` | `AgVerse-v2.3.0-win-x86-portable-selfcontained.exe` |
+| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.1-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.1-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.1-win-x64-portable.exe` | `AgVerse-v2.3.1-win-x64-portable-selfcontained.exe` |
+| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.1-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.1-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.1-win-x86-portable.exe` | `AgVerse-v2.3.1-win-x86-portable-selfcontained.exe` |
 
 > [!TIP]
 > - **Standalone Setup (~50 MB, Recommended)**: Installs the complete self-contained package. Runs on any Windows 10/11 system out-of-the-box without requiring .NET Runtime pre-installed.
@@ -56,7 +56,7 @@ Official standalone installers and portable single-file binaries are available d
 - **Color-Coded Status Highlighting**:
   - 🟢 **Default Profile**: Displayed in **Bold Green** in the profile list and token status bar.
   - 🔵 **Other Profiles**: Displayed in **Rich Blue** for clear visual distinction.
-  - 📡 **Remote Control Badges**: Live right-aligned `● RC Live`, `● App RC`, and `○ RC` indicators per profile.
+  - 📡 **Remote Control Badges**: Clean rounded pills (`● RC Live`, `● Starting`, `● Retrying`, `● App RC`, `○ RC Off`, `● RC Err`) per profile.
 - **Persistent Verbose Mode Toggle**: One-click checkbox to launch Antigravity with full diagnostic conversation logging (`chat.conversationSteps: verbose`), saved across all config roots.
 - **Session Token Bundle Export/Import (`v2`)**: Exports `agverse-session-tokens` `version: 2` bundles with vault metadata (`id`, `project_id`, `poll_mode`, `auth_gen`, `auth_failed`, quota `buckets`) while still importing v2, v1, and raw IDE token files.
 - **Unified Credential Bridge**: Links tokens with desktop widgets so you never log in twice for the same account.
@@ -77,7 +77,7 @@ Open **Remote Control…** from the main window to enable, name, start, and moni
 - **Headless & Lightweight**: Runs `language_server.exe --standalone --headless` directly without opening full Electron windows, bypassing the single-daemon Windows Task Scheduler limit.
 - **Static Device Names**: Assigns persistent `<prefix>-<profile>` host names (e.g., `workstation-work`, editable per row) for **Antigravity Mobile** and `antigravity.google.com`.
 - **Zero Extra Sign-In**: Reuses each profile's existing desktop OAuth token (`jetski-standalone-oauth-token`) and shared `~/.gemini/antigravity` conversation store.
-- **Tray & Lifecycle Safety**: Keeps active hosts running in the system tray when AgVerse closes, detects open Desktop App windows automatically to avoid duplicates, and stops a profile's host cleanly before rename or delete.
+- **Tray, Keep-Awake & Lifecycle Safety**: Keeps active hosts running in the system tray when AgVerse closes, optionally keeps the PC awake while hosts run (helps prevent Windows Modern Standby Wi-Fi disconnections on battery while letting the screen turn off normally), detects open Desktop App windows automatically to avoid duplicates, prevents duplicate AgVerse instances, and stops a profile's host cleanly before rename or delete.
 
 ---
 

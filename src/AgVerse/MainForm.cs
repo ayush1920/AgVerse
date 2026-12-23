@@ -4,12 +4,19 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace AgVerse
 {
     public class MainForm : Form
     {
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint SetThreadExecutionState(uint esFlags);
+
+        private const uint ES_CONTINUOUS = 0x80000000;
+        private const uint ES_SYSTEM_REQUIRED = 0x00000001;
+        private bool _keepAwakeActive = false;
         private Button _btnSyncRefresh = null!;
         private Button _btnGitHub = null!;
         private ComboBox _cbLanguage = null!;
@@ -54,6 +61,7 @@ namespace AgVerse
             LoadProfiles();
             UpdateLocalizedTexts();
             UpdateRcButtons();
+            UpdatePowerKeepAwake();
             RemoteControlService.StatusChanged += OnRemoteControlStatusChanged;
             Activated += (s, e) => OnFormActivated();
             Shown += (s, e) =>
@@ -942,73 +950,107 @@ namespace AgVerse
             Color textColor = isDefault ? Color.FromArgb(16, 124, 65) : Color.FromArgb(9, 105, 218);
             using var font = new Font(e.Font ?? _lstProfiles.Font, isDefault ? FontStyle.Bold : FontStyle.Regular);
 
-            // Check Remote Control badge for right edge
+            // Check Remote Control badge for right edge (crisp rounded pill, no jagged unicode glyphs)
             string? rowName = ExtractProfileNameFromDisplay(text);
             string badgeText = "";
             Color badgeFg = Color.Gray;
             Color badgeBg = Color.Transparent;
+            Color badgeBorder = Color.Transparent;
             int badgeReserve = 0;
 
             if (!string.IsNullOrEmpty(rowName))
             {
                 var snap = RemoteControlService.GetSnapshot(rowName, forceDesktopRefresh: false, allowProcessScan: false);
-                if (snap.State == RcRuntimeState.Connected)
+                if (snap.State is RcRuntimeState.Connected or RcRuntimeState.RunningAttached)
                 {
                     badgeText = "● RC Live";
-                    badgeFg = Color.FromArgb(20, 108, 46);
-                    badgeBg = Color.FromArgb(218, 245, 224);
+                    badgeFg = Color.FromArgb(21, 128, 61);
+                    badgeBg = Color.FromArgb(220, 252, 231);
+                    badgeBorder = Color.FromArgb(134, 239, 172);
                 }
-                else if (snap.State is RcRuntimeState.Starting or RcRuntimeState.Reconnecting)
+                else if (snap.State == RcRuntimeState.Starting)
                 {
-                    badgeText = "⟳ RC…";
-                    badgeFg = Color.FromArgb(9, 105, 218);
-                    badgeBg = Color.FromArgb(223, 238, 255);
+                    badgeText = "● Starting";
+                    badgeFg = Color.FromArgb(29, 78, 216);
+                    badgeBg = Color.FromArgb(219, 234, 254);
+                    badgeBorder = Color.FromArgb(147, 197, 253);
                 }
-                else if (snap.State == RcRuntimeState.RunningAttached)
+                else if (snap.State == RcRuntimeState.Reconnecting)
                 {
-                    badgeText = "● RC Live";
-                    badgeFg = Color.FromArgb(20, 108, 46);
-                    badgeBg = Color.FromArgb(218, 245, 224);
+                    badgeText = "● Retrying";
+                    badgeFg = Color.FromArgb(180, 83, 9);
+                    badgeBg = Color.FromArgb(254, 243, 199);
+                    badgeBorder = Color.FromArgb(252, 211, 77);
                 }
                 else if (snap.State == RcRuntimeState.RunningDesktopApp)
                 {
                     badgeText = snap.EnabledInConfig ? "● App RC" : "● App";
-                    badgeFg = Color.FromArgb(2, 100, 160);
+                    badgeFg = Color.FromArgb(3, 105, 161);
                     badgeBg = Color.FromArgb(224, 242, 254);
+                    badgeBorder = Color.FromArgb(125, 211, 252);
                 }
-                else if (snap.State is RcRuntimeState.AuthError or RcRuntimeState.Error)
+                else if (snap.State == RcRuntimeState.AuthError)
                 {
-                    badgeText = "✕ RC Err";
-                    badgeFg = Color.FromArgb(180, 28, 38);
-                    badgeBg = Color.FromArgb(255, 230, 233);
+                    badgeText = "● Auth Err";
+                    badgeFg = Color.FromArgb(185, 28, 28);
+                    badgeBg = Color.FromArgb(254, 226, 226);
+                    badgeBorder = Color.FromArgb(252, 165, 165);
+                }
+                else if (snap.State == RcRuntimeState.Error)
+                {
+                    badgeText = "● RC Err";
+                    badgeFg = Color.FromArgb(185, 28, 28);
+                    badgeBg = Color.FromArgb(254, 226, 226);
+                    badgeBorder = Color.FromArgb(252, 165, 165);
                 }
                 else if (snap.EnabledInConfig)
                 {
-                    badgeText = "○ RC";
-                    badgeFg = Color.FromArgb(87, 96, 106);
-                    badgeBg = Color.FromArgb(234, 238, 242);
+                    badgeText = "○ RC Off";
+                    badgeFg = Color.FromArgb(71, 85, 105);
+                    badgeBg = Color.FromArgb(241, 245, 249);
+                    badgeBorder = Color.FromArgb(203, 213, 225);
                 }
             }
 
             if (!string.IsNullOrEmpty(badgeText))
             {
                 using var badgeFont = new Font("Segoe UI", 7.8F, FontStyle.Bold);
-                var sz = TextRenderer.MeasureText(e.Graphics, badgeText, badgeFont);
-                int bw = sz.Width + Dpi(8);
+                var sz = TextRenderer.MeasureText(e.Graphics, badgeText, badgeFont, Size.Empty, TextFormatFlags.NoPadding);
+                int bw = sz.Width + Dpi(14);
                 int bh = Math.Min(e.Bounds.Height - Dpi(6), Dpi(19));
                 int bx = e.Bounds.Right - bw - Dpi(6);
                 int by = e.Bounds.Y + (e.Bounds.Height - bh) / 2;
                 var bRect = new Rectangle(bx, by, bw, bh);
-                using var bBrush = new SolidBrush(badgeBg);
-                e.Graphics.FillRectangle(bBrush, bRect);
+                using var path = CreateRoundedRectPath(bRect, bh / 2);
+                var oldSmooth = e.Graphics.SmoothingMode;
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var bBrush = new SolidBrush(badgeBg))
+                    e.Graphics.FillPath(bBrush, path);
+                using (var bPen = new Pen(badgeBorder, 1f))
+                    e.Graphics.DrawPath(bPen, path);
+                e.Graphics.SmoothingMode = oldSmooth;
                 TextRenderer.DrawText(e.Graphics, badgeText, badgeFont, bRect, badgeFg,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
                 badgeReserve = bw + Dpi(10);
             }
 
             var textRect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(40, e.Bounds.Width - 12 - badgeReserve), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, text, font, textRect, textColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+
+        private static GraphicsPath CreateRoundedRectPath(Rectangle r, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = Math.Max(2, radius * 2);
+            if (d > r.Width) d = r.Width;
+            if (d > r.Height) d = r.Height;
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
 
         private static string? ExtractProfileNameFromDisplay(string item)
@@ -1177,10 +1219,44 @@ namespace AgVerse
             _lstProfiles.Invalidate();
         }
 
+        public void UpdatePowerKeepAwake()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            bool shouldStayAwake = AntigravityCore.GetRcKeepAwakeConfig() && RemoteControlService.ActiveCount > 0;
+            if (shouldStayAwake == _keepAwakeActive) return;
+
+            try
+            {
+                if (shouldStayAwake)
+                {
+                    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+                    _keepAwakeActive = true;
+                }
+                else
+                {
+                    SetThreadExecutionState(ES_CONTINUOUS);
+                    _keepAwakeActive = false;
+                }
+            }
+            catch { }
+        }
+
+        private void ReleasePowerKeepAwake()
+        {
+            if (!_keepAwakeActive) return;
+            try
+            {
+                SetThreadExecutionState(ES_CONTINUOUS);
+                _keepAwakeActive = false;
+            }
+            catch { }
+        }
+
         private void OnMainFormClosing(object? sender, FormClosingEventArgs e)
         {
             if (_forceExit || e.CloseReason != CloseReason.UserClosing)
             {
+                ReleasePowerKeepAwake();
                 RemoteControlService.StatusChanged -= OnRemoteControlStatusChanged;
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
@@ -1190,6 +1266,7 @@ namespace AgVerse
             int active = RemoteControlService.ActiveCount;
             if (active <= 0)
             {
+                ReleasePowerKeepAwake();
                 RemoteControlService.StatusChanged -= OnRemoteControlStatusChanged;
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
@@ -1223,6 +1300,7 @@ namespace AgVerse
                 RemoteControlService.StopAll();
             }
 
+            ReleasePowerKeepAwake();
             RemoteControlService.StatusChanged -= OnRemoteControlStatusChanged;
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
@@ -1237,6 +1315,7 @@ namespace AgVerse
                 {
                     if (IsDisposed) return;
                     UpdateRcButtons();
+                    UpdatePowerKeepAwake();
                     UpdateSelectedProfileTokenInfo();
                     _lstProfiles.Invalidate();
                     if (_trayIcon.Visible)
@@ -1300,6 +1379,7 @@ namespace AgVerse
                 using var dlg = new RemoteControlForm { Owner = this };
                 dlg.ShowDialog(this);
                 UpdateRcButtons();
+                UpdatePowerKeepAwake();
                 UpdateSelectedProfileTokenInfo();
                 _lstProfiles.Invalidate();
             }

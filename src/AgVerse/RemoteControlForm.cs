@@ -15,6 +15,8 @@ namespace AgVerse
         private Button _btnApplyPrefix = null!;
         private CheckBox _chkTray = null!;
         private CheckBox _chkAutoStart = null!;
+        private CheckBox _chkKeepAwake = null!;
+        private readonly ToolTip _toolTip = new();
         private ListView _lv = null!;
         private Label _lblDetail = null!;
         private Label _lblPhoneTip = null!;
@@ -52,8 +54,8 @@ namespace AgVerse
         private void InitializeComponent()
         {
             Text = "Remote Control — Multi-Profile Manager (Headless)";
-            Size = new Size(Dpi(850), Dpi(540));
-            MinimumSize = new Size(Dpi(740), Dpi(440));
+            Size = new Size(Dpi(860), Dpi(580));
+            MinimumSize = new Size(Dpi(760), Dpi(470));
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Color.FromArgb(247, 248, 250);
             Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
@@ -140,19 +142,23 @@ namespace AgVerse
             prefixRow.Controls.Add(_txtPrefix);
             prefixRow.Controls.Add(_btnApplyPrefix);
 
-            var toggleRow = new FlowLayoutPanel
+            var toggleRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
-                WrapContents = true,
+                ColumnCount = 2,
+                RowCount = 2,
                 Margin = Padding.Empty
             };
+            toggleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            toggleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+
             _chkTray = new CheckBox
             {
                 Text = "Keep running in system tray when AgVerse closes",
                 AutoSize = true,
                 Checked = AntigravityCore.GetRcMinimizeToTrayConfig(),
-                Margin = new Padding(0, Dpi(2), Dpi(18), 0)
+                Margin = new Padding(0, Dpi(2), Dpi(8), Dpi(2))
             };
             _chkTray.CheckedChanged += (_, _) => AntigravityCore.SetRcMinimizeToTrayConfig(_chkTray.Checked);
 
@@ -161,12 +167,28 @@ namespace AgVerse
                 Text = "Auto-start enabled profiles when AgVerse opens",
                 AutoSize = true,
                 Checked = AntigravityCore.GetRcAutoStartConfig(),
-                Margin = new Padding(0, Dpi(2), 0, 0)
+                Margin = new Padding(0, Dpi(2), 0, Dpi(2))
             };
             _chkAutoStart.CheckedChanged += (_, _) => AntigravityCore.SetRcAutoStartConfig(_chkAutoStart.Checked);
 
-            toggleRow.Controls.Add(_chkTray);
-            toggleRow.Controls.Add(_chkAutoStart);
+            _chkKeepAwake = new CheckBox
+            {
+                Text = "Keep PC awake while hosts run (helps prevent Wi-Fi disconnect on battery)",
+                AutoSize = true,
+                Checked = AntigravityCore.GetRcKeepAwakeConfig(),
+                Margin = new Padding(0, Dpi(2), 0, 0)
+            };
+            _chkKeepAwake.CheckedChanged += (_, _) =>
+            {
+                AntigravityCore.SetRcKeepAwakeConfig(_chkKeepAwake.Checked);
+                (Owner as MainForm)?.UpdatePowerKeepAwake();
+            };
+            _toolTip.SetToolTip(_chkKeepAwake, "Uses Windows execution state (ES_SYSTEM_REQUIRED) to keep CPU and Wi-Fi awake while headless Remote Control hosts are active. The screen can still turn off normally. Released when all hosts stop or AgVerse exits.");
+
+            toggleRow.Controls.Add(_chkTray, 0, 0);
+            toggleRow.Controls.Add(_chkAutoStart, 1, 0);
+            toggleRow.Controls.Add(_chkKeepAwake, 0, 1);
+            toggleRow.SetColumnSpan(_chkKeepAwake, 2);
 
             topFlow.Controls.Add(prefixRow, 0, 0);
             topFlow.Controls.Add(toggleRow, 0, 1);
@@ -428,14 +450,14 @@ namespace AgVerse
 
         private static (string Text, Color Color) FormatStatus(RcStatusSnapshot s) => s.State switch
         {
-            RcRuntimeState.Connected => ("● Connected", Color.FromArgb(26, 127, 55)),
-            RcRuntimeState.Starting => ("⟳ Starting…", Color.FromArgb(9, 105, 218)),
-            RcRuntimeState.Reconnecting => ("⟳ Reconnecting", Color.FromArgb(154, 103, 0)),
-            RcRuntimeState.RunningAttached => ($"● Live ({s.Pid})", Color.FromArgb(26, 127, 55)),
-            RcRuntimeState.RunningDesktopApp => ("● Live (App)", Color.FromArgb(2, 132, 199)),
-            RcRuntimeState.AuthError => ("✕ Auth expired", Color.FromArgb(207, 34, 46)),
-            RcRuntimeState.Error => ("✕ Error", Color.FromArgb(207, 34, 46)),
-            _ => (s.EnabledInConfig ? "○ Stopped" : "— Off", Color.FromArgb(110, 119, 129))
+            RcRuntimeState.Connected => ("● Connected", Color.FromArgb(21, 128, 61)),
+            RcRuntimeState.Starting => ("● Starting", Color.FromArgb(29, 78, 216)),
+            RcRuntimeState.Reconnecting => ("● Reconnecting", Color.FromArgb(180, 83, 9)),
+            RcRuntimeState.RunningAttached => ($"● Live ({s.Pid})", Color.FromArgb(21, 128, 61)),
+            RcRuntimeState.RunningDesktopApp => (s.EnabledInConfig ? "● App (RC On)" : "● App (RC Off)", Color.FromArgb(3, 105, 161)),
+            RcRuntimeState.AuthError => ("● Auth Expired", Color.FromArgb(185, 28, 28)),
+            RcRuntimeState.Error => ("● Error", Color.FromArgb(185, 28, 28)),
+            _ => (s.EnabledInConfig ? "○ Stopped" : "— Off", Color.FromArgb(100, 116, 139))
         };
 
         private void UpdateSelectionUI()
@@ -462,9 +484,11 @@ namespace AgVerse
                 (snap.Pid > 0 ? $"  •  PID {snap.Pid} ({snap.PrivateRamMb:0.0} MB priv)" : "") +
                 $"  •  {snap.LastMessage}";
 
-            _lblPhoneTip.Text = hasToken
-                ? $"Phone: switch Antigravity Mobile to {email} → select \"{snap.Hostname}\""
-                : $"Sign in via Refresh Token on main window before starting {sel}.";
+            _lblPhoneTip.Text = !hasToken
+                ? $"Sign in via Refresh Token on main window before starting {sel}."
+                : (!snap.EnabledInConfig && !snap.IsRunning)
+                    ? $"Check the box next to {sel} to enable Remote Control (static host: \"{snap.Hostname}\")."
+                    : $"Phone: switch Antigravity Mobile to {email} → select \"{snap.Hostname}\"";
         }
 
         private void OnItemChecked(object? sender, ItemCheckedEventArgs e)

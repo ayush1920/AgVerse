@@ -1158,6 +1158,9 @@ namespace AgVerse
         public static bool GetRcAutoStartConfig() => ReadConfigBool("rc_auto_start", false);
         public static void SetRcAutoStartConfig(bool enabled) => SaveConfigProperty("rc_auto_start", JsonValue.Create(enabled));
 
+        public static bool GetRcKeepAwakeConfig() => ReadConfigBool("rc_keep_awake", true);
+        public static void SetRcKeepAwakeConfig(bool enabled) => SaveConfigProperty("rc_keep_awake", JsonValue.Create(enabled));
+
         private static string ReadConfigString(string key)
         {
             var files = new List<string> { ConfigFile };

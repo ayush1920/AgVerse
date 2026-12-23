@@ -553,12 +553,14 @@ namespace AgVerse
                     notify = true;
                 }
                 else if (trimmed.Contains("Connection status: Disconnected", StringComparison.OrdinalIgnoreCase) ||
+                         trimmed.Contains("WebChannel OnClose callback triggered", StringComparison.OrdinalIgnoreCase) ||
+                         trimmed.Contains("Connection ended with error", StringComparison.OrdinalIgnoreCase) ||
                          trimmed.Contains("Reconnecting", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!host.StopRequested)
+                    if (!host.StopRequested && host.State != RcRuntimeState.AuthError)
                     {
                         host.State = RcRuntimeState.Reconnecting;
-                        host.LastMessage = "Reconnecting…";
+                        host.LastMessage = "Connection dropped — reconnecting…";
                         notify = true;
                     }
                 }

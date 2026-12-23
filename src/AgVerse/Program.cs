@@ -1,10 +1,21 @@
 using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace AgVerse
 {
     internal static class Program
     {
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        private const int SW_RESTORE = 9;
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -24,6 +35,28 @@ namespace AgVerse
                 {
                     MessageBox.Show("Failed to launch profile: " + ex.Message, "AgVerse Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
+                return;
+            }
+
+            // Prevent duplicate AgVerse GUI instances
+            using var singleMutex = new Mutex(true, @"Local\AgVerseSingleInstanceMutex", out bool isFirst);
+            if (!isFirst)
+            {
+                try
+                {
+                    int me = Process.GetCurrentProcess().Id;
+                    foreach (var p in Process.GetProcessesByName("AgVerse"))
+                    {
+                        if (p.Id != me && p.MainWindowHandle != IntPtr.Zero)
+                        {
+                            ShowWindow(p.MainWindowHandle, SW_RESTORE);
+                            SetForegroundWindow(p.MainWindowHandle);
+                            return;
+                        }
+                    }
+                }
+                catch { }
+                MessageBox.Show("AgVerse is already running. Check the taskbar or system tray.", "AgVerse", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
