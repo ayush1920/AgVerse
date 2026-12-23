@@ -78,10 +78,11 @@ namespace AgVerse
             var banner = new Panel
             {
                 Dock = DockStyle.Fill,
-                AutoSize = true,
+                AutoSize = false,
+                Height = Dpi(46),
                 BackColor = Color.FromArgb(235, 244, 255),
                 BorderStyle = BorderStyle.FixedSingle,
-                Padding = new Padding(Dpi(10), Dpi(7), Dpi(10), Dpi(7)),
+                Padding = new Padding(Dpi(10), Dpi(6), Dpi(10), Dpi(6)),
                 Margin = new Padding(0, 0, 0, Dpi(8))
             };
             banner.Controls.Add(new Label
@@ -89,7 +90,7 @@ namespace AgVerse
                 Text = "ℹ Headless mode runs language_server.exe without Electron (~140 MB private RAM/profile). Reuses your existing Desktop App login, shared conversations, and static <prefix>-<profile> device link.",
                 AutoSize = false,
                 Dock = DockStyle.Fill,
-                Height = Dpi(38),
+                TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = Color.FromArgb(25, 65, 115),
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Regular)
             });
@@ -98,7 +99,7 @@ namespace AgVerse
             // 1. Top settings strip
             var topBox = new GroupBox
             {
-                Text = "Naming & Lifecycle",
+                Text = "Naming && Lifecycle",
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 Padding = new Padding(Dpi(10), Dpi(6), Dpi(10), Dpi(8)),

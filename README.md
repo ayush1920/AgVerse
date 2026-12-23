@@ -3,7 +3,7 @@
 </p>
 
 # <p align="center">AgVerse</p>
-### <p align="center">Multi-Profile Manager & Quota Telemetry for Google Antigravity</p>
+### <p align="center">Multi-Profile Manager, Concurrent Remote Control & Quota Telemetry for Google Antigravity</p>
 
 <p align="center">
   <a href="https://github.com/ayush1920/AgVerse/releases"><img src="https://img.shields.io/github/v/release/ayush1920/AgVerse?color=blue&label=AgVerse%20Release" alt="Release" /></a>
@@ -13,13 +13,35 @@
 
 ---
 
-**AgVerse** is a high-performance profile manager, workspace synchronizer, and credential vault bridge for **Google Antigravity IDE** on Windows.
+**AgVerse** turns a single Windows PC into a multi-account hub for **Google Antigravity** — letting you run **multiple concurrent remote connections** from one machine, control every profile from your phone (**Antigravity Mobile**) or web (`antigravity.google.com`), and keep **conversations and projects shared** across all your Google accounts.
 
-AgVerse allows you to run multiple concurrent instances of Antigravity, each logged into an independent Google account, without session conflicts, credential overwrites, or forced logouts. It also bridges authentication and real-time quota telemetry across external desktop monitoring ecosystems—including **Rainmeter** and **TrafficMonitor**.
+Instead of spinning up heavy ~1.35 GB Electron windows or fighting Windows Task Scheduler limits, AgVerse supervises lightweight headless `language_server.exe` hosts (~140 MB dedicated RAM per profile) with **static `<laptop>-<profile>` device names** and **zero extra CLI logins**. It reuses each profile's existing desktop OAuth session, bridges quota telemetry across **Rainmeter** and **TrafficMonitor**, and lets you apply a single global permission preset (**Turbo**, **Auto**, or **Request Review**) across every profile and folder.
 
 <p align="center">
-  <img src="screenshot.png" width="460" alt="AgVerse Main Interface" />
+  <img src="screenshot.png" width="460" alt="AgVerse Main Interface with Live Remote Control Badges and Global Turbo Preset" />
 </p>
+
+---
+
+## 🌐 Highlight: Concurrent Multi-Profile Remote Control
+
+Manage and run **multiple remote connections simultaneously from a single PC** — with **shared conversations**, **static device links**, and **minimal RAM**:
+
+<p align="center">
+  <img src="screenshot-remote-control.png" width="760" alt="AgVerse Remote Control Multi-Profile Manager" />
+</p>
+
+| Feature | How It Helps |
+| :--- | :--- |
+| **Multiple Remote Hosts on One PC** | Start as many profiles as you need at once — bypasses the single-daemon Windows Task Scheduler limit |
+| **Minimal RAM (~140 MB / profile)** | Runs `language_server.exe --standalone --headless` directly without Electron/Chromium (**~6.6× lighter** than full desktop windows) |
+| **Static Persistent Device Links** | Auto-names every profile `<prefix>-<profile>` (e.g., `workstation-work`, editable per row) so your phone entry stays the same across restarts |
+| **Zero Extra Sign-In** | Reuses each profile's existing `jetski-standalone-oauth-token` — no separate `agy login` required |
+| **Shared Conversations & Projects** | All profiles share `~/.gemini/antigravity` via NTFS junction, so work saved on one profile is immediately available on another when launched/reloaded *(let one profile finish its turn before continuing the same conversation on another)* |
+| **Live Status & Tray Persistence** | Shows real-time `● Connected`, `● Live (App)`, `○ Stopped`, and **RAM (Priv)** stats; keeps hosts alive in the Windows system tray when AgVerse closes |
+| **Safe Coexistence with Desktop App** | Detects open Desktop App windows automatically so you never launch duplicate hosts, and stops a profile's RC host cleanly before rename/delete |
+
+> **Switching on Mobile:** Open **Antigravity Mobile** (or `antigravity.google.com`), switch to the profile's Google account, and pick its static host name (e.g., `workstation-work`).
 
 ---
 
