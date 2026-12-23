@@ -33,19 +33,37 @@ namespace AgVerse
         private Button _btnDelete = null!;
         private Button _btnExportToken = null!;
         private Button _btnImportToken = null!;
+        private Button _btnRemoteControl = null!;
+        private Button _btnRcToggle = null!;
+        private ComboBox _cbPermissionPreset = null!;
         private CheckBox _chkVerbose = null!;
         private ComboBox _cbConvWidth = null!;
         private CheckBox _chkContextIndicator = null!;
+        private NotifyIcon _trayIcon = null!;
+        private bool _forceExit = false;
+        private bool _isUpdatingPresetCombo = false;
         private readonly ToolTip _toolTip = new();
         private DateTime _lastAutoSyncUtc = DateTime.UtcNow;
         private bool _isModalOpen = false;
 
         public MainForm()
         {
+            RemoteControlService.Initialize();
             InitializeComponent();
+            InitializeTrayIcon();
             LoadProfiles();
             UpdateLocalizedTexts();
+            UpdateRcButtons();
+            RemoteControlService.StatusChanged += OnRemoteControlStatusChanged;
             Activated += (s, e) => OnFormActivated();
+            Shown += (s, e) =>
+            {
+                if (AntigravityCore.GetRcAutoStartConfig())
+                {
+                    System.Threading.Tasks.Task.Run(RemoteControlService.StartAllEnabled);
+                }
+            };
+            FormClosing += OnMainFormClosing;
         }
 
         private int Dpi(int px) => (int)Math.Round(px * (DeviceDpi / 96.0f));
@@ -82,8 +100,8 @@ namespace AgVerse
 
         private void InitializeComponent()
         {
-            Size = new Size(Dpi(580), Dpi(700));
-            MinimumSize = new Size(Dpi(520), Dpi(560));
+            Size = new Size(Dpi(580), Dpi(756));
+            MinimumSize = new Size(Dpi(520), Dpi(610));
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -368,6 +386,15 @@ namespace AgVerse
             };
             _lstProfiles.DrawItem += OnDrawProfileItem;
             _lstProfiles.DoubleClick += (s, e) => OnLaunchProfileClick(s, e);
+            _lstProfiles.MouseDown += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Right)
+                {
+                    int idx = _lstProfiles.IndexFromPoint(e.Location);
+                    if (idx >= 0) _lstProfiles.SelectedIndex = idx;
+                }
+            };
+            _lstProfiles.ContextMenuStrip = BuildProfileContextMenu();
             _lstProfiles.SelectedIndexChanged += (s, e) =>
             {
                 string? sel = GetSelectedProfileName();
@@ -376,6 +403,7 @@ namespace AgVerse
                     _txtProfileName.Text = sel;
                 }
                 UpdateSelectedProfileTokenInfo();
+                UpdateRcButtons();
             };
             profilesLayout.Controls.Add(_lstProfiles, 0, 0);
 
@@ -536,6 +564,62 @@ namespace AgVerse
             chatLayoutPanel.Controls.Add(_cbConvWidth);
             chatLayoutPanel.Controls.Add(_chkContextIndicator);
 
+            var permPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                Margin = new Padding(Dpi(2), 0, 0, Dpi(6)),
+                Padding = Padding.Empty
+            };
+            permPanel.Controls.Add(new Label
+            {
+                Text = "Default permissions:",
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular),
+                Margin = new Padding(0, Dpi(4), Dpi(4), 0)
+            });
+            _cbPermissionPreset = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = Dpi(172),
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular),
+                Margin = new Padding(0, 0, Dpi(8), 0)
+            };
+            _cbPermissionPreset.Items.AddRange(new object[]
+            {
+                "Turbo (All profiles)",
+                "Auto (Sandboxed)",
+                "Request Review"
+            });
+            string curPreset = AntigravityCore.GetPermissionPresetConfig();
+            _isUpdatingPresetCombo = true;
+            _cbPermissionPreset.SelectedIndex = curPreset switch
+            {
+                AntigravityCore.PresetAuto => 1,
+                AntigravityCore.PresetRequestReview => 2,
+                _ => 0
+            };
+            _isUpdatingPresetCombo = false;
+            _cbPermissionPreset.SelectedIndexChanged += OnPermissionPresetChanged;
+            _toolTip.SetToolTip(_cbPermissionPreset, "Applied globally to all profiles, Master ~/.gemini, and resets per-project overrides so every folder inherits this default. Turbo disables the terminal sandbox (deny rules still apply).");
+            var lblPermHint = new Label
+            {
+                Text = "⚠ Turbo = full access",
+                AutoSize = true,
+                ForeColor = Color.FromArgb(154, 103, 0),
+                Font = new Font("Segoe UI", 8.2F, FontStyle.Regular),
+                Margin = new Padding(0, Dpi(5), 0, 0)
+            };
+            _cbPermissionPreset.SelectedIndexChanged += (_, _) =>
+            {
+                lblPermHint.Visible = _cbPermissionPreset.SelectedIndex == 0;
+            };
+            lblPermHint.Visible = _cbPermissionPreset.SelectedIndex == 0;
+            permPanel.Controls.Add(_cbPermissionPreset);
+            permPanel.Controls.Add(lblPermHint);
+
             bottomPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var optionsStack = new FlowLayoutPanel
             {
@@ -548,18 +632,20 @@ namespace AgVerse
             };
             optionsStack.Controls.Add(_chkVerbose);
             optionsStack.Controls.Add(chatLayoutPanel);
+            optionsStack.Controls.Add(permPanel);
 
             var btnGrid = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 ColumnCount = 2,
-                RowCount = 4,
+                RowCount = 5,
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
             btnGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             btnGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            btnGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             btnGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             btnGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             btnGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -643,7 +729,7 @@ namespace AgVerse
                 Color.FromArgb(208, 215, 222),
                 Color.FromArgb(243, 244, 246),
                 bold: false,
-                margin: new Padding(0, 0, colGap, 0));
+                margin: new Padding(0, 0, colGap, rowGap));
             _btnExportToken.Click += OnExportTokenClick;
             _toolTip.SetToolTip(_btnExportToken, "Export selected profile, all profiles, or default IDE session token to JSON");
 
@@ -655,9 +741,33 @@ namespace AgVerse
                 Color.FromArgb(160, 210, 175),
                 Color.FromArgb(240, 250, 244),
                 bold: false,
-                margin: new Padding(colGap, 0, 0, 0));
+                margin: new Padding(colGap, 0, 0, rowGap));
             _btnImportToken.Click += OnImportTokenClick;
             _toolTip.SetToolTip(_btnImportToken, "Import session token JSON to skip browser login (deduplicates by email)");
+
+            _btnRemoteControl = CreateUniformButton(
+                "Remote Control…",
+                btnHeight,
+                Color.White,
+                Color.FromArgb(9, 105, 218),
+                Color.FromArgb(160, 200, 245),
+                Color.FromArgb(235, 245, 255),
+                bold: true,
+                margin: new Padding(0, 0, colGap, 0));
+            _btnRemoteControl.Click += OnOpenRemoteControlClick;
+            _toolTip.SetToolTip(_btnRemoteControl, "Manage headless Remote Control hosts across all profiles (~140 MB private RAM/profile, static link)");
+
+            _btnRcToggle = CreateUniformButton(
+                "▶ Start RC",
+                btnHeight,
+                Color.White,
+                Color.FromArgb(26, 127, 55),
+                Color.FromArgb(160, 210, 175),
+                Color.FromArgb(240, 250, 244),
+                bold: false,
+                margin: new Padding(colGap, 0, 0, 0));
+            _btnRcToggle.Click += OnToggleSelectedRcClick;
+            _toolTip.SetToolTip(_btnRcToggle, "Start or stop headless Remote Control for the selected profile");
 
             btnGrid.Controls.Add(_btnLaunch, 0, 0);
             btnGrid.Controls.Add(_btnSetDefault, 1, 0);
@@ -667,6 +777,8 @@ namespace AgVerse
             btnGrid.Controls.Add(_btnDelete, 1, 2);
             btnGrid.Controls.Add(_btnExportToken, 0, 3);
             btnGrid.Controls.Add(_btnImportToken, 1, 3);
+            btnGrid.Controls.Add(_btnRemoteControl, 0, 4);
+            btnGrid.Controls.Add(_btnRcToggle, 1, 4);
 
             bottomPanel.Controls.Add(optionsStack, 0, 0);
             bottomPanel.Controls.Add(btnGrid, 0, 1);
@@ -830,9 +942,83 @@ namespace AgVerse
             Color textColor = isDefault ? Color.FromArgb(16, 124, 65) : Color.FromArgb(9, 105, 218);
             using var font = new Font(e.Font ?? _lstProfiles.Font, isDefault ? FontStyle.Bold : FontStyle.Regular);
 
-            var textRect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 12, e.Bounds.Height);
+            // Check Remote Control badge for right edge
+            string? rowName = ExtractProfileNameFromDisplay(text);
+            string badgeText = "";
+            Color badgeFg = Color.Gray;
+            Color badgeBg = Color.Transparent;
+            int badgeReserve = 0;
+
+            if (!string.IsNullOrEmpty(rowName))
+            {
+                var snap = RemoteControlService.GetSnapshot(rowName, forceDesktopRefresh: false, allowProcessScan: false);
+                if (snap.State == RcRuntimeState.Connected)
+                {
+                    badgeText = "● RC Live";
+                    badgeFg = Color.FromArgb(20, 108, 46);
+                    badgeBg = Color.FromArgb(218, 245, 224);
+                }
+                else if (snap.State is RcRuntimeState.Starting or RcRuntimeState.Reconnecting)
+                {
+                    badgeText = "⟳ RC…";
+                    badgeFg = Color.FromArgb(9, 105, 218);
+                    badgeBg = Color.FromArgb(223, 238, 255);
+                }
+                else if (snap.State == RcRuntimeState.RunningAttached)
+                {
+                    badgeText = "● RC Live";
+                    badgeFg = Color.FromArgb(20, 108, 46);
+                    badgeBg = Color.FromArgb(218, 245, 224);
+                }
+                else if (snap.State == RcRuntimeState.RunningDesktopApp)
+                {
+                    badgeText = snap.EnabledInConfig ? "● App RC" : "● App";
+                    badgeFg = Color.FromArgb(2, 100, 160);
+                    badgeBg = Color.FromArgb(224, 242, 254);
+                }
+                else if (snap.State is RcRuntimeState.AuthError or RcRuntimeState.Error)
+                {
+                    badgeText = "✕ RC Err";
+                    badgeFg = Color.FromArgb(180, 28, 38);
+                    badgeBg = Color.FromArgb(255, 230, 233);
+                }
+                else if (snap.EnabledInConfig)
+                {
+                    badgeText = "○ RC";
+                    badgeFg = Color.FromArgb(87, 96, 106);
+                    badgeBg = Color.FromArgb(234, 238, 242);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(badgeText))
+            {
+                using var badgeFont = new Font("Segoe UI", 7.8F, FontStyle.Bold);
+                var sz = TextRenderer.MeasureText(e.Graphics, badgeText, badgeFont);
+                int bw = sz.Width + Dpi(8);
+                int bh = Math.Min(e.Bounds.Height - Dpi(6), Dpi(19));
+                int bx = e.Bounds.Right - bw - Dpi(6);
+                int by = e.Bounds.Y + (e.Bounds.Height - bh) / 2;
+                var bRect = new Rectangle(bx, by, bw, bh);
+                using var bBrush = new SolidBrush(badgeBg);
+                e.Graphics.FillRectangle(bBrush, bRect);
+                TextRenderer.DrawText(e.Graphics, badgeText, badgeFont, bRect, badgeFg,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                badgeReserve = bw + Dpi(10);
+            }
+
+            var textRect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(40, e.Bounds.Width - 12 - badgeReserve), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, text, font, textRect, textColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+
+        private static string? ExtractProfileNameFromDisplay(string item)
+        {
+            if (string.IsNullOrEmpty(item)) return null;
+            int idx = item.IndexOf("  (");
+            string namePart = idx > 0 ? item.Substring(0, idx) : item;
+            int badgeIdx = namePart.IndexOf("  ⭐");
+            if (badgeIdx > 0) namePart = namePart.Substring(0, badgeIdx);
+            return namePart.Trim();
         }
 
         private void UpdateSelectedProfileTokenInfo()
@@ -857,6 +1043,10 @@ namespace AgVerse
 
             // For default show in Green, rest of profiles in Blue
             Color activeColor = isActive ? Color.FromArgb(16, 124, 65) : Color.FromArgb(9, 105, 218);
+            var rcSnap = RemoteControlService.GetSnapshot(name, forceDesktopRefresh: false, allowProcessScan: false);
+            string rcTag = rcSnap.EnabledInConfig || rcSnap.IsLiveAnywhere
+                ? $"  •  RC: {rcSnap.Hostname}"
+                : "";
 
             if (!hasToken)
             {
@@ -865,25 +1055,22 @@ namespace AgVerse
             }
             else if (isExpired)
             {
-                _lblTokenInfo.Text = $"● {email}  •  Status: Expired (click Refresh Token){activeTag}";
+                _lblTokenInfo.Text = $"● {email}  •  Status: Expired (click Refresh Token){activeTag}{rcTag}";
                 _lblTokenInfo.ForeColor = Color.FromArgb(190, 70, 0);
             }
             else
             {
-                _lblTokenInfo.Text = $"● {email}  •  Status: {expiryText}{activeTag}";
+                _lblTokenInfo.Text = $"● {email}  •  Status: {expiryText}{activeTag}{rcTag}";
                 _lblTokenInfo.ForeColor = activeColor;
             }
+            _toolTip.SetToolTip(_lblTokenInfo, _lblTokenInfo.Text);
         }
 
         private string? GetSelectedProfileName()
         {
             if (_lstProfiles.SelectedIndex < 0) return null;
             string item = _lstProfiles.SelectedItem?.ToString() ?? "";
-            int idx = item.IndexOf("  (");
-            string namePart = idx > 0 ? item.Substring(0, idx) : item;
-            int badgeIdx = namePart.IndexOf("  ⭐");
-            if (badgeIdx > 0) namePart = namePart.Substring(0, badgeIdx);
-            return namePart.Trim();
+            return ExtractProfileNameFromDisplay(item);
         }
 
         private void OnLanguageChanged(object? sender, EventArgs e)
@@ -916,6 +1103,239 @@ namespace AgVerse
             _btnDelete.Text = Localization.T("btn_del");
             _btnExportToken.Text = "↑ " + Localization.T("btn_export_token");
             _btnImportToken.Text = "↓ " + Localization.T("btn_import_token");
+            UpdateRcButtons();
+        }
+
+        private void OnPermissionPresetChanged(object? sender, EventArgs e)
+        {
+            if (_isUpdatingPresetCombo) return;
+            string preset = _cbPermissionPreset.SelectedIndex switch
+            {
+                1 => AntigravityCore.PresetAuto,
+                2 => AntigravityCore.PresetRequestReview,
+                _ => AntigravityCore.PresetTurbo
+            };
+            AntigravityCore.SetPermissionPresetConfig(preset, resetProjectOverrides: true);
+        }
+
+        private ContextMenuStrip BuildProfileContextMenu()
+        {
+            var menu = new ContextMenuStrip();
+            var itemLaunch = new ToolStripMenuItem("Launch Desktop App");
+            itemLaunch.Click += (s, e) => OnLaunchProfileClick(s, e);
+            var itemRcToggle = new ToolStripMenuItem("Start / Stop Headless RC");
+            itemRcToggle.Click += OnToggleSelectedRcClick;
+            var itemRcMgr = new ToolStripMenuItem("Remote Control Manager…");
+            itemRcMgr.Click += OnOpenRemoteControlClick;
+            menu.Items.AddRange(new ToolStripItem[] { itemLaunch, itemRcToggle, new ToolStripSeparator(), itemRcMgr });
+            return menu;
+        }
+
+        private void InitializeTrayIcon()
+        {
+            _trayIcon = new NotifyIcon
+            {
+                Text = "AgVerse",
+                Icon = Icon ?? SystemIcons.Application,
+                Visible = false
+            };
+
+            var menu = new ContextMenuStrip();
+            var itemOpen = new ToolStripMenuItem("Open AgVerse");
+            itemOpen.Click += (_, _) => ShowFromTray();
+            var itemStartAll = new ToolStripMenuItem("Start All Enabled RC");
+            itemStartAll.Click += (_, _) => System.Threading.Tasks.Task.Run(RemoteControlService.StartAllEnabled);
+            var itemStopAll = new ToolStripMenuItem("Stop All Headless RC");
+            itemStopAll.Click += (_, _) => System.Threading.Tasks.Task.Run(RemoteControlService.StopAll);
+            var itemExitKeep = new ToolStripMenuItem("Exit (Keep RC Running)");
+            itemExitKeep.Click += (_, _) => { _forceExit = true; _trayIcon.Visible = false; Close(); };
+            var itemExitStop = new ToolStripMenuItem("Exit (Stop All RC)");
+            itemExitStop.Click += (_, _) => { RemoteControlService.StopAll(); _forceExit = true; _trayIcon.Visible = false; Close(); };
+
+            menu.Items.AddRange(new ToolStripItem[]
+            {
+                itemOpen,
+                new ToolStripSeparator(),
+                itemStartAll,
+                itemStopAll,
+                new ToolStripSeparator(),
+                itemExitKeep,
+                itemExitStop
+            });
+
+            _trayIcon.ContextMenuStrip = menu;
+            _trayIcon.DoubleClick += (_, _) => ShowFromTray();
+        }
+
+        private void ShowFromTray()
+        {
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+            _trayIcon.Visible = false;
+            UpdateRcButtons();
+            _lstProfiles.Invalidate();
+        }
+
+        private void OnMainFormClosing(object? sender, FormClosingEventArgs e)
+        {
+            if (_forceExit || e.CloseReason != CloseReason.UserClosing)
+            {
+                RemoteControlService.StatusChanged -= OnRemoteControlStatusChanged;
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
+                return;
+            }
+
+            int active = RemoteControlService.ActiveCount;
+            if (active <= 0)
+            {
+                RemoteControlService.StatusChanged -= OnRemoteControlStatusChanged;
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
+                return;
+            }
+
+            if (AntigravityCore.GetRcMinimizeToTrayConfig())
+            {
+                e.Cancel = true;
+                Hide();
+                _trayIcon.Text = $"AgVerse ({active} RC host{(active == 1 ? "" : "s")} live)";
+                _trayIcon.Visible = true;
+                _trayIcon.ShowBalloonTip(2500, "AgVerse", $"{active} headless Remote Control host{(active == 1 ? "" : "s")} still running in the tray.", ToolTipIcon.Info);
+                return;
+            }
+
+            var ans = MessageBox.Show(
+                this,
+                $"{active} headless Remote Control host(s) are currently running.\n\nYes = Keep running in background\nNo = Stop all hosts and exit\nCancel = Stay open",
+                "AgVerse — Remote Control Active",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question);
+
+            if (ans == DialogResult.Cancel)
+            {
+                e.Cancel = true;
+                return;
+            }
+            if (ans == DialogResult.No)
+            {
+                RemoteControlService.StopAll();
+            }
+
+            RemoteControlService.StatusChanged -= OnRemoteControlStatusChanged;
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+        }
+
+        private void OnRemoteControlStatusChanged()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke((Action)(() =>
+                {
+                    if (IsDisposed) return;
+                    UpdateRcButtons();
+                    UpdateSelectedProfileTokenInfo();
+                    _lstProfiles.Invalidate();
+                    if (_trayIcon.Visible)
+                    {
+                        int n = RemoteControlService.ActiveCount;
+                        _trayIcon.Text = n > 0 ? $"AgVerse ({n} RC host{(n == 1 ? "" : "s")} live)" : "AgVerse";
+                    }
+                }));
+            }
+            catch { }
+        }
+
+        private void UpdateRcButtons()
+        {
+            if (_btnRemoteControl == null || _btnRcToggle == null) return;
+            var names = AntigravityCore.GetProfiles(syncVault: false).Select(p => p.Name).ToList();
+            System.Threading.Tasks.Task.Run(() => RemoteControlService.RefreshDesktopAppCache(false));
+            int live = RemoteControlService.TotalLiveCount(names);
+            _btnRemoteControl.Text = live > 0 ? $"Remote Control ({live})…" : "Remote Control…";
+
+            string? sel = GetSelectedProfileName();
+            if (string.IsNullOrEmpty(sel))
+            {
+                _btnRcToggle.Enabled = false;
+                _btnRcToggle.Text = "▶ Start RC";
+                return;
+            }
+
+            var snap = RemoteControlService.GetSnapshot(sel);
+            if (snap.IsRunning)
+            {
+                _btnRcToggle.Enabled = true;
+                _btnRcToggle.Text = "■ Stop RC";
+                _btnRcToggle.ForeColor = Color.FromArgb(207, 34, 46);
+                _btnRcToggle.FlatAppearance.BorderColor = Color.FromArgb(238, 195, 200);
+                _btnRcToggle.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 240, 242);
+            }
+            else if (snap.State == RcRuntimeState.RunningDesktopApp)
+            {
+                _btnRcToggle.Enabled = false;
+                _btnRcToggle.Text = "● Live in App";
+                _btnRcToggle.ForeColor = Color.FromArgb(2, 132, 199);
+                _btnRcToggle.FlatAppearance.BorderColor = Color.FromArgb(160, 200, 245);
+                _btnRcToggle.FlatAppearance.MouseOverBackColor = Color.White;
+            }
+            else
+            {
+                _btnRcToggle.Enabled = true;
+                _btnRcToggle.Text = "▶ Start RC";
+                _btnRcToggle.ForeColor = Color.FromArgb(26, 127, 55);
+                _btnRcToggle.FlatAppearance.BorderColor = Color.FromArgb(160, 210, 175);
+                _btnRcToggle.FlatAppearance.MouseOverBackColor = Color.FromArgb(240, 250, 244);
+            }
+        }
+
+        private void OnOpenRemoteControlClick(object? sender, EventArgs e)
+        {
+            _isModalOpen = true;
+            try
+            {
+                using var dlg = new RemoteControlForm { Owner = this };
+                dlg.ShowDialog(this);
+                UpdateRcButtons();
+                UpdateSelectedProfileTokenInfo();
+                _lstProfiles.Invalidate();
+            }
+            finally
+            {
+                _lastAutoSyncUtc = DateTime.UtcNow;
+                _isModalOpen = false;
+            }
+        }
+
+        private async void OnToggleSelectedRcClick(object? sender, EventArgs e)
+        {
+            string? sel = GetSelectedProfileName();
+            if (string.IsNullOrEmpty(sel))
+            {
+                MessageBox.Show(this, Localization.T("aviso_selecao"), Localization.T("t_aviso"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var snap = RemoteControlService.GetSnapshot(sel);
+            _btnRcToggle.Enabled = false;
+            if (snap.IsRunning)
+            {
+                await System.Threading.Tasks.Task.Run(() => RemoteControlService.StopProfile(sel));
+            }
+            else
+            {
+                var (ok, msg) = await System.Threading.Tasks.Task.Run(() => RemoteControlService.StartProfile(sel));
+                if (!ok)
+                {
+                    MessageBox.Show(this, msg, "Remote Control", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            UpdateRcButtons();
+            UpdateSelectedProfileTokenInfo();
+            _lstProfiles.Invalidate();
         }
 
         private void OnFormActivated()

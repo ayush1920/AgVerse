@@ -29,8 +29,8 @@ Official standalone installers and portable single-file binaries are available d
 
 | Architecture | Standalone Setup (~50 MB, Recommended) | Lightweight Setup (~2 MB) | Portable (Lightweight, ~450 KB) | Portable (Self-Contained, ~50 MB) |
 | :--- | :--- | :--- | :--- | :--- |
-| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.2.0-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.2.0-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.2.0-win-x64-portable.exe` | `AgVerse-v2.2.0-win-x64-portable-selfcontained.exe` |
-| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.2.0-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.2.0-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.2.0-win-x86-portable.exe` | `AgVerse-v2.2.0-win-x86-portable-selfcontained.exe` |
+| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.0-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.0-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.0-win-x64-portable.exe` | `AgVerse-v2.3.0-win-x64-portable-selfcontained.exe` |
+| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.0-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.0-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.0-win-x86-portable.exe` | `AgVerse-v2.3.0-win-x86-portable-selfcontained.exe` |
 
 > [!TIP]
 > - **Standalone Setup (~50 MB, Recommended)**: Installs the complete self-contained package. Runs on any Windows 10/11 system out-of-the-box without requiring .NET Runtime pre-installed.
@@ -48,6 +48,8 @@ Official standalone installers and portable single-file binaries are available d
 ## ⚡ Key Capabilities
 
 - **Simultaneous Multi-Account Instances**: Run as many concurrent Antigravity windows as needed, each bound to a separate Google account.
+- **Headless Multi-Profile Remote Control (`v2.3.0`)**: Supervise concurrent background `language_server.exe --standalone --headless` hosts per profile without Electron (~140 MB private RAM/profile vs. ~1.35 GB for a full desktop window). Reuses each profile's existing sign-in, shared conversations, and persistent `<laptop>-<profile>` device link on web and **Antigravity Mobile** — with live status badges (`● RC Live`, `● App RC`, `○ RC`), per-profile RAM telemetry, editable host names, system tray persistence, and automatic PID re-attachment.
+- **Global Permission Preset (`Turbo` / `Auto` / `Request Review`)**: Configure one default permission policy synced across all profiles and Master `~/.gemini/config/config.json`, resetting per-project overrides so every folder inherits the global preset (Turbo disables terminal sandboxing; explicit `deny` rules still apply).
 - **Windows Credential Ring Bypass**: Automatically stores OAuth credentials safely in isolated profile homes via environment sandboxing, preventing global `wincred` overwriting.
 - **Default-Shared Project Model**: Workspaces created in one profile are instantly discoverable across all profiles, with granular exclusion and global archiving capabilities.
 - **Bulk Project Operations**: Multi-select projects using checkboxes for instant batch sharing, exclusion, or archiving.
@@ -76,6 +78,9 @@ During authentication, `language_server.exe` checks for remote or headless devel
 SSH_CONNECTION=127.0.0.1 1234 127.0.0.1 22
 ```
 in the child process environment, the language server bypasses the Windows Credential Manager (`gemini:antigravity`) and stores OAuth tokens locally inside `<profile>/home/.gemini`.
+
+### 3. Headless Remote Control Supervisor
+When you start a profile via **Remote Control…** (or **▶ Start RC**), AgVerse spawns `language_server.exe --standalone --headless` with `--gemini_dir "<profile>/home/.gemini"` and the same `USERPROFILE`/`SSH_CONNECTION` isolation — zero Chromium/Electron processes, zero separate CLI login, and no Windows Task Scheduler contention. Active PIDs and start timestamps are tracked in `%LOCALAPPDATA%\AgVerse\rc_state.json` (no secrets), and live connection states are parsed straight from stderr into `%LOCALAPPDATA%\AgVerse\rc_logs\`.
 
 ---
 

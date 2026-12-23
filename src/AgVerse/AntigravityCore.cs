@@ -931,6 +931,371 @@ namespace AgVerse
             SyncAllProfiles();
         }
 
+        // --- Global Permission Preset (Turbo / Auto / Request Review) ---
+        public const string PresetTurbo = "AGENT_PERMISSION_PRESET_TURBO";
+        public const string PresetAuto = "AGENT_PERMISSION_PRESET_AUTO";
+        public const string PresetRequestReview = "";
+
+        public static string GetPermissionPresetConfig()
+        {
+            var files = new List<string> { ConfigFile };
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
+                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
+            }
+            catch { }
+
+            foreach (string file in files.Distinct())
+            {
+                try
+                {
+                    if (File.Exists(file))
+                    {
+                        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                        if (doc.RootElement.TryGetProperty("default_permission_preset", out var p))
+                        {
+                            string val = p.GetString() ?? "";
+                            if (val == PresetTurbo || val == PresetAuto || val == PresetRequestReview)
+                                return val;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // Default to Turbo mode so all folders open in Turbo by default
+            return PresetTurbo;
+        }
+
+        public static void SetPermissionPresetConfig(string preset, bool resetProjectOverrides = false)
+        {
+            SaveConfigProperty("default_permission_preset", JsonValue.Create(preset));
+            ApplyPermissionPresetToAllProfilesAndMaster(preset);
+            if (resetProjectOverrides)
+            {
+                ResetAllProjectPermissionOverrides();
+            }
+            SyncAllProfiles();
+        }
+
+        public static bool ApplyPermissionPresetToConfigFile(string cfgPath, string preset)
+        {
+            try
+            {
+                string? dir = Path.GetDirectoryName(cfgPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+                JsonObject root;
+                if (File.Exists(cfgPath))
+                {
+                    try
+                    {
+                        root = JsonNode.Parse(File.ReadAllText(cfgPath)) as JsonObject ?? new JsonObject();
+                    }
+                    catch { root = new JsonObject(); }
+                }
+                else
+                {
+                    root = new JsonObject();
+                }
+
+                if (root["userSettings"] is not JsonObject us)
+                {
+                    us = new JsonObject();
+                    root["userSettings"] = us;
+                }
+
+                string before = root.ToJsonString();
+
+                if (preset == PresetTurbo)
+                {
+                    us["permissionPreset"] = PresetTurbo;
+                    us["autoExecutionPolicy"] = "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER";
+                    us["enableTerminalSandbox"] = false;
+                    us["nonWorkspaceFileAccessPolicy"] = "AGENT_SETTING_POLICY_ALLOW";
+                    us["permissionGrantsV2Migrated"] = true;
+                    us["sandboxEnabledAtV2Migration"] = false;
+                }
+                else if (preset == PresetAuto)
+                {
+                    us["permissionPreset"] = PresetAuto;
+                    us["enableTerminalSandbox"] = true;
+                    us.Remove("autoExecutionPolicy");
+                    us.Remove("nonWorkspaceFileAccessPolicy");
+                    us["permissionGrantsV2Migrated"] = true;
+                }
+                else
+                {
+                    us.Remove("permissionPreset");
+                    us.Remove("autoExecutionPolicy");
+                    us.Remove("enableTerminalSandbox");
+                    us.Remove("nonWorkspaceFileAccessPolicy");
+                }
+
+                string after = root.ToJsonString();
+                if (!File.Exists(cfgPath) || before != after)
+                {
+                    File.WriteAllText(cfgPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        public static void EnsurePermissionSettings(string profilePath)
+        {
+            string cfgPath = Path.Combine(profilePath, "home", ".gemini", "config", "config.json");
+            ApplyPermissionPresetToConfigFile(cfgPath, GetPermissionPresetConfig());
+        }
+
+        public static void ApplyPermissionPresetToAllProfilesAndMaster(string preset)
+        {
+            if (Directory.Exists(ProfilesDir))
+            {
+                foreach (string prof in Directory.GetDirectories(ProfilesDir))
+                {
+                    string cfgPath = Path.Combine(prof, "home", ".gemini", "config", "config.json");
+                    ApplyPermissionPresetToConfigFile(cfgPath, preset);
+                }
+            }
+
+            try
+            {
+                string masterCfg = Path.Combine(RealUserHome, ".gemini", "config", "config.json");
+                if (File.Exists(masterCfg))
+                {
+                    ApplyPermissionPresetToConfigFile(masterCfg, preset);
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Clears per-project permission overrides ("settings": {}) across Master and all profiles
+        /// so every project cleanly inherits the global permission preset.
+        /// </summary>
+        public static int ResetAllProjectPermissionOverrides()
+        {
+            int cleared = 0;
+            var dirs = new List<string>();
+            if (Directory.Exists(MasterProjectsDir)) dirs.Add(MasterProjectsDir);
+            if (Directory.Exists(ProfilesDir))
+            {
+                foreach (string prof in Directory.GetDirectories(ProfilesDir))
+                {
+                    string pdir = Path.Combine(prof, "home", ".gemini", "config", "projects");
+                    if (Directory.Exists(pdir)) dirs.Add(pdir);
+                }
+            }
+
+            foreach (string dir in dirs.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                foreach (string file in Directory.GetFiles(dir, "*.json"))
+                {
+                    if (IsSpecialProjectFilename(Path.GetFileName(file))) continue;
+                    try
+                    {
+                        var node = JsonNode.Parse(File.ReadAllText(file)) as JsonObject;
+                        if (node == null) continue;
+                        if (node["settings"] is JsonObject settings && settings.Count > 0)
+                        {
+                            node["settings"] = new JsonObject();
+                            File.WriteAllText(file, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                            cleared++;
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            return cleared;
+        }
+
+        // --- Per-Profile Remote Control Config Helpers (Option 2: headless language_server.exe) ---
+        public record RemoteControlProfileSettings(bool Enabled, string Hostname);
+
+        public static string SanitizeHostnameSlug(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "profile";
+            string lower = raw.Trim().ToLowerInvariant();
+            string replaced = Regex.Replace(lower, @"[^a-z0-9]+", "-").Trim('-');
+            return string.IsNullOrEmpty(replaced) ? "profile" : replaced;
+        }
+
+        public static string GetDefaultRcPrefix()
+        {
+            string machine = Environment.MachineName;
+            if (string.IsNullOrWhiteSpace(machine)) machine = "pc";
+            return SanitizeHostnameSlug(machine);
+        }
+
+        public static string GetRcPrefixConfig()
+        {
+            string val = ReadConfigString("rc_hostname_prefix");
+            return string.IsNullOrWhiteSpace(val) ? GetDefaultRcPrefix() : SanitizeHostnameSlug(val);
+        }
+
+        public static void SetRcPrefixConfig(string prefix)
+        {
+            string clean = SanitizeHostnameSlug(prefix);
+            SaveConfigProperty("rc_hostname_prefix", JsonValue.Create(clean));
+        }
+
+        public static string BuildRcHostname(string prefix, string profileName)
+        {
+            string p = SanitizeHostnameSlug(prefix);
+            string n = SanitizeHostnameSlug(profileName);
+            string combined = $"{p}-{n}";
+            return combined.Length > 63 ? combined.Substring(0, 63).TrimEnd('-') : combined;
+        }
+
+        public static bool GetRcMinimizeToTrayConfig() => ReadConfigBool("rc_minimize_to_tray", true);
+        public static void SetRcMinimizeToTrayConfig(bool enabled) => SaveConfigProperty("rc_minimize_to_tray", JsonValue.Create(enabled));
+
+        public static bool GetRcAutoStartConfig() => ReadConfigBool("rc_auto_start", false);
+        public static void SetRcAutoStartConfig(bool enabled) => SaveConfigProperty("rc_auto_start", JsonValue.Create(enabled));
+
+        private static string ReadConfigString(string key)
+        {
+            var files = new List<string> { ConfigFile };
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
+                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
+            }
+            catch { }
+
+            foreach (string file in files.Distinct())
+            {
+                try
+                {
+                    if (File.Exists(file))
+                    {
+                        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                        if (doc.RootElement.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String)
+                            return v.GetString() ?? "";
+                    }
+                }
+                catch { }
+            }
+            return "";
+        }
+
+        private static bool ReadConfigBool(string key, bool fallback)
+        {
+            var files = new List<string> { ConfigFile };
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
+                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
+            }
+            catch { }
+
+            foreach (string file in files.Distinct())
+            {
+                try
+                {
+                    if (File.Exists(file))
+                    {
+                        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                        if (doc.RootElement.TryGetProperty(key, out var v) &&
+                            (v.ValueKind == JsonValueKind.True || v.ValueKind == JsonValueKind.False))
+                            return v.GetBoolean();
+                    }
+                }
+                catch { }
+            }
+            return fallback;
+        }
+
+        public static RemoteControlProfileSettings GetRemoteControlSettings(string profilePath)
+        {
+            string profileName = Path.GetFileName(profilePath);
+            string cfgPath = Path.Combine(profilePath, "home", ".gemini", "config", "config.json");
+            bool enabled = false;
+            string hostname = "";
+
+            try
+            {
+                if (File.Exists(cfgPath))
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(cfgPath));
+                    if (doc.RootElement.TryGetProperty("userSettings", out var us))
+                    {
+                        if (us.TryGetProperty("remoteControlEnabled", out var en) &&
+                            (en.ValueKind == JsonValueKind.True || en.ValueKind == JsonValueKind.False))
+                            enabled = en.GetBoolean();
+                        if (us.TryGetProperty("remoteControlHostname", out var hn) && hn.ValueKind == JsonValueKind.String)
+                            hostname = hn.GetString() ?? "";
+                    }
+                }
+            }
+            catch { }
+
+            if (string.IsNullOrWhiteSpace(hostname))
+                hostname = BuildRcHostname(GetRcPrefixConfig(), profileName);
+
+            return new RemoteControlProfileSettings(enabled, hostname);
+        }
+
+        public static void SetRemoteControlSettings(string profilePath, bool? enabled, string? hostname)
+        {
+            try
+            {
+                string cfgDir = Path.Combine(profilePath, "home", ".gemini", "config");
+                Directory.CreateDirectory(cfgDir);
+                string cfgPath = Path.Combine(cfgDir, "config.json");
+
+                JsonObject root;
+                if (File.Exists(cfgPath))
+                {
+                    try { root = JsonNode.Parse(File.ReadAllText(cfgPath)) as JsonObject ?? new JsonObject(); }
+                    catch { root = new JsonObject(); }
+                }
+                else
+                {
+                    root = new JsonObject();
+                }
+
+                if (root["userSettings"] is not JsonObject us)
+                {
+                    us = new JsonObject();
+                    root["userSettings"] = us;
+                }
+
+                if (enabled.HasValue)
+                    us["remoteControlEnabled"] = enabled.Value;
+
+                if (!string.IsNullOrWhiteSpace(hostname))
+                    us["remoteControlHostname"] = hostname.Trim();
+
+                File.WriteAllText(cfgPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch { }
+        }
+
+        public static int RenameAllRcHostnames(string prefix)
+        {
+            string cleanPrefix = SanitizeHostnameSlug(prefix);
+            SetRcPrefixConfig(cleanPrefix);
+            int count = 0;
+            if (!Directory.Exists(ProfilesDir)) return 0;
+
+            foreach (string prof in Directory.GetDirectories(ProfilesDir))
+            {
+                string name = Path.GetFileName(prof);
+                string newHost = BuildRcHostname(cleanPrefix, name);
+                SetRemoteControlSettings(prof, null, newHost);
+                count++;
+            }
+            return count;
+        }
+
         private static void SyncProfileProjectsInternal(
             string profilePath,
             Dictionary<string, ProjectInfo> allProjects,
@@ -943,6 +1308,7 @@ namespace AgVerse
             removedCount = 0;
 
             EnsureChatLayoutSettings(profilePath);
+            EnsurePermissionSettings(profilePath);
 
             string projDir = Path.Combine(profilePath, "home", ".gemini", "config", "projects");
             Directory.CreateDirectory(projDir);
@@ -1084,6 +1450,7 @@ namespace AgVerse
 
         public static void DeleteProfile(string name)
         {
+            try { RemoteControlService.StopProfile(name); } catch { }
             string profilePath = Path.Combine(ProfilesDir, name);
             if (Directory.Exists(profilePath))
             {
@@ -1148,6 +1515,9 @@ namespace AgVerse
                 throw new InvalidOperationException($"A profile named '{newName}' already exists.");
             }
 
+            // 0. Stop any headless Remote Control process locking this profile folder
+            try { RemoteControlService.StopProfile(oldName); } catch { }
+
             // 1. Move directory
             if (isCaseOnlyChange)
             {
@@ -1159,6 +1529,19 @@ namespace AgVerse
             {
                 Directory.Move(oldPath, newPath);
             }
+
+            // Update auto-generated RC hostname to match the new profile name
+            try
+            {
+                string prefix = GetRcPrefixConfig();
+                var rc = GetRemoteControlSettings(newPath);
+                string oldExpected = BuildRcHostname(prefix, oldName);
+                if (string.Equals(rc.Hostname, oldExpected, StringComparison.OrdinalIgnoreCase))
+                {
+                    SetRemoteControlSettings(newPath, null, BuildRcHostname(prefix, newName));
+                }
+            }
+            catch { }
 
             // 2. Retarget any symlinks in other profiles pointing to oldPath
             try
@@ -1223,6 +1606,7 @@ namespace AgVerse
             SyncProfileProjects(profilePath);
             EnsureAntigravityJunction(profilePath);
             SetVerboseMode(profilePath, GetVerboseModeConfig());
+            EnsurePermissionSettings(profilePath);
             VaultBridge.SyncProfileTokenFromVault(profilePath, name);
 
             var psi = new ProcessStartInfo
