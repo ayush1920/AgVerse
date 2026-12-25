@@ -1154,6 +1154,7 @@ namespace AgVerse
             Font = GlassTheme.TypeScale.Button;
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public ButtonVariant Variant
         {
             get => _variant;
@@ -1169,24 +1170,28 @@ namespace AgVerse
             }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public int CornerRadius
         {
             get => _cornerRadius;
             set { _cornerRadius = Math.Max(0, value); Invalidate(); }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Action<Graphics, Rectangle, Color>? IconPainter
         {
             get => _iconPainter;
             set { _iconPainter = value; Invalidate(); }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public string? BadgeText
         {
             get => _badgeText;
             set { _badgeText = value; Invalidate(); }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Color? DotColor { get; set; }
 
         protected override void OnMouseEnter(EventArgs e)
@@ -1434,6 +1439,7 @@ namespace AgVerse
 
         protected override void OnPaintBackground(PaintEventArgs pevent) { }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool Checked
         {
             get => _checked;
@@ -1569,6 +1575,7 @@ namespace AgVerse
             AutoSize = true;
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool Checked
         {
             get => _checked;
@@ -2294,6 +2301,7 @@ namespace AgVerse
             set => _inner.PlaceholderText = value ?? "";
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool UseMonospace
         {
             get => _inner.Font.FontFamily.Name.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
@@ -2305,6 +2313,7 @@ namespace AgVerse
             }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Action<Graphics, Rectangle, Color>? LeadingIcon
         {
             get => _leadingIcon;
@@ -2316,12 +2325,14 @@ namespace AgVerse
             }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public int CornerRadius
         {
             get => _cornerRadius;
             set { _cornerRadius = Math.Max(0, value); Invalidate(); }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool ReadOnly
         {
             get => _inner.ReadOnly;
