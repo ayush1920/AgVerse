@@ -24,7 +24,16 @@ namespace AgVerse
             }
         }
 
-        public static string VaultDir => Path.Combine(RealLocalAppData, "AntigravityQuota");
+        private static string? _testVaultDir;
+
+        internal static bool IsTestingVault => _testVaultDir != null;
+
+        internal static void ConfigureVaultDirForTesting(string? vaultDir)
+        {
+            _testVaultDir = vaultDir;
+        }
+
+        public static string VaultDir => _testVaultDir ?? Path.Combine(RealLocalAppData, "AntigravityQuota");
         public static string VaultPath => Path.Combine(VaultDir, "vault.dat");
         public static string AgVerseProfilesPointerFile => Path.Combine(VaultDir, "agverse_profiles.txt");
         public static string LegacyProfilesPointerFile => Path.Combine(VaultDir, "multigravity_profiles.txt");
@@ -663,7 +672,7 @@ namespace AgVerse
 
         public static void ActivateInIde(string rawBlob)
         {
-            if (string.IsNullOrEmpty(rawBlob)) return;
+            if (string.IsNullOrEmpty(rawBlob) || IsTestingVault) return;
             try
             {
                 string dir = Path.Combine(AntigravityCore.RealUserHome, ".gemini");
@@ -987,6 +996,7 @@ namespace AgVerse
 
         public static void TriggerRainmeterSync()
         {
+            if (IsTestingVault) return;
             try
             {
                 string? bridgePath = FindAntigravityBridgeExe();
@@ -1035,7 +1045,7 @@ namespace AgVerse
             catch { }
 
             // 4. Check repo source build folder
-            string repoPath = @"C:\Users\Ayush\Desktop\Projects\rainmeter-skins\antigravity-limits\skin\@Resources\AntigravityBridge.exe";
+            string repoPath = Path.Combine(AntigravityCore.RealUserHome, "Desktop", "Projects", "rainmeter-skins", "antigravity-limits", "skin", "@Resources", "AntigravityBridge.exe");
             if (File.Exists(repoPath)) return repoPath;
 
             return null;

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -11,103 +12,238 @@ namespace AgVerse
 {
     public sealed class RemoteControlForm : Form
     {
-        private TextBox _txtPrefix = null!;
-        private Button _btnApplyPrefix = null!;
-        private CheckBox _chkTray = null!;
-        private CheckBox _chkAutoStart = null!;
-        private CheckBox _chkKeepAwake = null!;
+        private sealed class RowMeta
+        {
+            public required string ProfileName { get; init; }
+            public required bool IsDefault { get; init; }
+            public Color StatusColor { get; set; }
+        }
+
+        private Label _lblSummary = null!;
+        private GlassTextBox _txtPrefix = null!;
+        private GlassButton _btnApplyPrefix = null!;
+        private Label _lblHostPreview = null!;
+        private GlassCheckBox _chkTray = null!;
+        private GlassCheckBox _chkAutoStart = null!;
+        private GlassCheckBox _chkKeepAwake = null!;
         private readonly ToolTip _toolTip = new();
-        private ListView _lv = null!;
+
+        private GlassListView _lv = null!;
         private Label _lblDetail = null!;
+        private GlassButton _btnCopyHost = null!;
         private Label _lblPhoneTip = null!;
-        private Button _btnEditName = null!;
-        private Button _btnStartSel = null!;
-        private Button _btnStopSel = null!;
-        private Button _btnDashboard = null!;
-        private Button _btnStartAll = null!;
-        private Button _btnStopAll = null!;
-        private Button _btnClose = null!;
+
+        private GlassButton _btnEditName = null!;
+        private GlassButton _btnStartSel = null!;
+        private GlassButton _btnStopSel = null!;
+        private GlassButton _btnDashboard = null!;
+        private GlassButton _btnStartAll = null!;
+        private GlassButton _btnStopAll = null!;
+        private GlassButton _btnClose = null!;
+
         private System.Windows.Forms.Timer _refreshTimer = null!;
-        private Font _boldRowFont = null!;
-        private Font _regularRowFont = null!;
         private bool _isPopulating = false;
+        private bool _isRealizingHandle = false;
+        private int _desktopScanInFlight = 0;
 
         public RemoteControlForm()
         {
+            AutoScaleMode = AutoScaleMode.None;
+            GlassTheme.ApplyDarkTitleBar(this);
+
             InitializeComponent();
-            _regularRowFont = new Font(_lv.Font, FontStyle.Regular);
-            _boldRowFont = new Font(_lv.Font, FontStyle.Bold);
-            PopulateRows(forceDesktopRefresh: true);
+            GlassTheme.ThemeChanged += OnGlassThemeChanged;
             RemoteControlService.StatusChanged += OnServiceStatusChanged;
+
             FormClosed += (_, _) =>
             {
+                GlassTheme.ThemeChanged -= OnGlassThemeChanged;
                 RemoteControlService.StatusChanged -= OnServiceStatusChanged;
                 _refreshTimer?.Stop();
                 _refreshTimer?.Dispose();
-                _boldRowFont?.Dispose();
-                _regularRowFont?.Dispose();
             };
         }
 
-        private int Dpi(int px) => (int)Math.Round(px * (DeviceDpi / 96.0f));
+        private void OnGlassThemeChanged(GlassPalette prev, GlassPalette next)
+        {
+            if (IsDisposed) return;
+            void Apply()
+            {
+                if (IsDisposed) return;
+                GlassTheme.ApplyThemeTree(this, prev, next);
+                PopulateRows(forceDesktopRefresh: false);
+            }
+            if (InvokeRequired) BeginInvoke((Action)Apply);
+            else Apply();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            _ = _lv.Handle;
+            PopulateRows(forceDesktopRefresh: false);
+            AdjustColumnWidths();
+            BeginInvoke((Action)(() =>
+            {
+                if (!IsDisposed)
+                {
+                    _txtPrefix.InnerTextBox.SelectionLength = 0;
+                    ActiveControl = _lv;
+                    RefreshDesktopCacheAsync(force: true);
+                }
+            }));
+        }
+
+        private int Dpi(int px) => GlassTheme.Dpi(this, px);
+
+        private int MeasureGlassButtonWidth(GlassButton btn, int minWidth = 0)
+        {
+            var sz = string.IsNullOrEmpty(btn.Text)
+                ? Size.Empty
+                : TextRenderer.MeasureText(btn.Text, btn.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            int iconSize = btn.IconPainter != null ? Dpi(13) : 0;
+            int gap = Dpi(6);
+            int w = sz.Width + (iconSize > 0 ? iconSize + (sz.Width > 0 ? gap : 0) : 0);
+            return Math.Max(minWidth, w + Dpi(24));
+        }
 
         private void InitializeComponent()
         {
-            Text = "Remote Control — Multi-Profile Manager (Headless)";
-            Size = new Size(Dpi(860), Dpi(580));
-            MinimumSize = new Size(Dpi(760), Dpi(470));
+            Name = "RemoteControlForm";
+            AccessibleName = "Remote Control Manager";
+            Text = Localization.T("rc_title");
+            GlassTheme.ApplyScaledWindowBounds(this, 980, 676, 760, 470);
             StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.FromArgb(247, 248, 250);
-            Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            BackColor = GlassTheme.Shell;
+            ForeColor = GlassTheme.TextHi;
+            Font = GlassTheme.TypeScale.Body;
 
             if (Owner?.Icon != null) Icon = Owner.Icon;
 
             var root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(Dpi(12)),
-                RowCount = 5,
+                Padding = new Padding(Dpi(18), Dpi(10), Dpi(18), Dpi(14)),
+                RowCount = 6,
                 ColumnCount = 1,
-                BackColor = Color.Transparent
+                BackColor = GlassTheme.Shell
             };
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 0: Info banner
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 1: Prefix & toggles
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 2: Profile list
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 3: Detail strip
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 4: Buttons
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 0: Header strip
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 1: Lead info note
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 2: Naming & lifecycle band
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 3: Table
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 4: Detail strip
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 5: Footer actions
 
-            // 0. Info banner
+            // 0. Header summary strip
+            var hdrStrip = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Height = Dpi(34),
+                Margin = Padding.Empty
+            };
+            hdrStrip.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, hdrStrip.Height - 1, hdrStrip.Width, hdrStrip.Height - 1);
+            };
+            var hdrLeft = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                Padding = new Padding(0, Dpi(4), 0, 0),
+                Margin = Padding.Empty
+            };
+            hdrLeft.Controls.Add(new Label
+            {
+                Text = "Remote Control — Multi-Profile Manager",
+                AutoSize = true,
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Title,
+                ForeColor = GlassTheme.TextHi,
+                Margin = new Padding(0, 0, Dpi(8), 0)
+            });
+            hdrLeft.Controls.Add(new Label
+            {
+                Text = "Headless",
+                AutoSize = true,
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Caption,
+                ForeColor = GlassTheme.TextLo,
+                Margin = new Padding(0, Dpi(3), 0, 0)
+            });
+
+            _lblSummary = new Label
+            {
+                Name = "lblRcSummary",
+                Text = "0 live  ·  0 headless (0 MB priv)",
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                UseMnemonic = false,
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = GlassTheme.TypeScale.Mono,
+                ForeColor = GlassTheme.TextMid,
+                Padding = new Padding(0, Dpi(6), 0, 0)
+            };
+            hdrStrip.Controls.Add(_lblSummary);
+            hdrStrip.Controls.Add(hdrLeft);
+            root.Controls.Add(hdrStrip, 0, 0);
+
+            // 1. Concise Lead Info Banner
             var banner = new Panel
             {
                 Dock = DockStyle.Fill,
-                AutoSize = false,
-                Height = Dpi(46),
-                BackColor = Color.FromArgb(235, 244, 255),
-                BorderStyle = BorderStyle.FixedSingle,
-                Padding = new Padding(Dpi(10), Dpi(6), Dpi(10), Dpi(6)),
-                Margin = new Padding(0, 0, 0, Dpi(8))
+                Height = Dpi(38),
+                Margin = Padding.Empty,
+                Padding = new Padding(0, Dpi(6), 0, Dpi(6))
             };
-            banner.Controls.Add(new Label
+            banner.Paint += (_, e) =>
             {
-                Text = "ℹ Headless mode runs language_server.exe without Electron (~140 MB private RAM/profile). Reuses your existing Desktop App login, shared conversations, and static <prefix>-<profile> device link.",
-                AutoSize = false,
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, banner.Height - 1, banner.Width, banner.Height - 1);
+            };
+            var infoGlyph = new Panel
+            {
+                Dock = DockStyle.Left,
+                Width = Dpi(20),
+                BackColor = Color.Transparent
+            };
+            infoGlyph.Paint += (_, e) =>
+            {
+                int sz = Dpi(14);
+                GlassIcons.Info(e.Graphics, new Rectangle(0, (infoGlyph.Height - sz) / 2, sz, sz), GlassTheme.LinkBlue);
+            };
+            var lblLead = new Label
+            {
+                Text = "Runs language_server.exe headless (~140 MB private RAM/profile) using your Desktop App login, shared conversations, and static device hostname.",
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
-                ForeColor = Color.FromArgb(25, 65, 115),
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Regular)
-            });
-            root.Controls.Add(banner, 0, 0);
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Caption,
+                ForeColor = GlassTheme.TextMid
+            };
+            banner.Controls.Add(lblLead);
+            banner.Controls.Add(infoGlyph);
+            root.Controls.Add(banner, 0, 1);
 
-            // 1. Top settings strip
-            var topBox = new GroupBox
+            // 2. Naming & Lifecycle Band
+            var configBand = new Panel
             {
-                Text = "Naming && Lifecycle",
                 Dock = DockStyle.Fill,
                 AutoSize = true,
-                Padding = new Padding(Dpi(10), Dpi(6), Dpi(10), Dpi(8)),
-                Margin = new Padding(0, 0, 0, Dpi(8))
+                Padding = new Padding(0, Dpi(10), 0, Dpi(10)),
+                Margin = Padding.Empty
             };
-            var topFlow = new TableLayoutPanel
+            configBand.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, configBand.Height - 1, configBand.Width, configBand.Height - 1);
+            };
+
+            var configStack = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
@@ -116,179 +252,355 @@ namespace AgVerse
                 Margin = Padding.Empty
             };
 
-            var prefixRow = new FlowLayoutPanel
+            var prefixRow = new Panel
             {
                 Dock = DockStyle.Fill,
+                Height = Dpi(32),
+                Margin = new Padding(0, 0, 0, Dpi(6))
+            };
+
+            var prefixLeft = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
                 AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
-                Margin = new Padding(0, 0, 0, Dpi(4))
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
             };
-            prefixRow.Controls.Add(new Label
+            prefixLeft.Controls.Add(new Label
             {
-                Text = "Laptop prefix:",
+                Text = "Laptop prefix",
                 AutoSize = true,
-                Margin = new Padding(0, Dpi(5), Dpi(6), 0)
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Label,
+                ForeColor = GlassTheme.TextMid,
+                Margin = new Padding(0, Dpi(6), Dpi(8), 0)
             });
-            _txtPrefix = new TextBox
+            _txtPrefix = new GlassTextBox
             {
+                Name = "txtPrefix",
+                AccessibleName = "Laptop prefix",
                 Text = AntigravityCore.GetRcPrefixConfig(),
-                Width = Dpi(170),
-                Margin = new Padding(0, Dpi(2), Dpi(8), 0)
+                UseMonospace = true,
+                Width = Dpi(176),
+                Height = Dpi(28),
+                Margin = new Padding(0, Dpi(1), Dpi(8), 0)
             };
-            _btnApplyPrefix = MakeBtn("Rename All (<prefix>-<profile>)", Dpi(27), Dpi(210), false,
-                Color.White, Color.FromArgb(31, 35, 40), Color.FromArgb(208, 215, 222));
+            _txtPrefix.TextChanged += (_, _) => UpdateHostPreview();
+
+            _btnApplyPrefix = new GlassButton
+            {
+                Name = "btnApplyPrefix",
+                AccessibleName = "Rename All Hostnames",
+                Text = "Rename All (<prefix>-<profile>)",
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(216), Dpi(28)),
+                Font = GlassTheme.TypeScale.CaptionMedium,
+                Margin = new Padding(0, Dpi(1), 0, 0)
+            };
+            _btnApplyPrefix.Width = MeasureGlassButtonWidth(_btnApplyPrefix, Dpi(196));
             _btnApplyPrefix.Click += OnApplyPrefixAll;
 
-            prefixRow.Controls.Add(_txtPrefix);
-            prefixRow.Controls.Add(_btnApplyPrefix);
+            prefixLeft.Controls.Add(_txtPrefix);
+            prefixLeft.Controls.Add(_btnApplyPrefix);
 
-            var toggleRow = new TableLayoutPanel
+            _lblHostPreview = new Label
+            {
+                Name = "lblHostPreview",
+                Text = "",
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                UseMnemonic = false,
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = GlassTheme.TypeScale.Mono,
+                ForeColor = GlassTheme.TextMid,
+                Padding = new Padding(Dpi(8), Dpi(6), 0, 0)
+            };
+
+            prefixRow.Controls.Add(_lblHostPreview);
+            prefixRow.Controls.Add(prefixLeft);
+
+            var lifecycleStack = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
-                ColumnCount = 2,
-                RowCount = 2,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                BackColor = GlassTheme.Shell,
                 Margin = Padding.Empty
             };
-            toggleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            toggleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-            _chkTray = new CheckBox
+            _chkTray = new GlassCheckBox
             {
+                Name = "chkKeepInTray",
                 Text = "Keep running in system tray when AgVerse closes",
                 AutoSize = true,
                 Checked = AntigravityCore.GetRcMinimizeToTrayConfig(),
-                Margin = new Padding(0, Dpi(2), Dpi(8), Dpi(2))
+                ForeColor = GlassTheme.TextHi,
+                BackColor = GlassTheme.Shell,
+                Font = GlassTheme.TypeScale.Body,
+                Margin = new Padding(0, Dpi(2), 0, Dpi(3))
             };
             _chkTray.CheckedChanged += (_, _) => AntigravityCore.SetRcMinimizeToTrayConfig(_chkTray.Checked);
 
-            _chkAutoStart = new CheckBox
+            _chkAutoStart = new GlassCheckBox
             {
+                Name = "chkAutoStart",
                 Text = "Auto-start enabled profiles when AgVerse opens",
                 AutoSize = true,
                 Checked = AntigravityCore.GetRcAutoStartConfig(),
-                Margin = new Padding(0, Dpi(2), 0, Dpi(2))
+                ForeColor = GlassTheme.TextHi,
+                BackColor = GlassTheme.Shell,
+                Font = GlassTheme.TypeScale.Body,
+                Margin = new Padding(0, Dpi(2), 0, Dpi(3))
             };
             _chkAutoStart.CheckedChanged += (_, _) => AntigravityCore.SetRcAutoStartConfig(_chkAutoStart.Checked);
 
-            _chkKeepAwake = new CheckBox
+            var awakeLine = new FlowLayoutPanel
             {
-                Text = "Keep PC awake while hosts run (helps prevent Wi-Fi disconnect on battery)",
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = GlassTheme.Shell,
+                Margin = new Padding(0, Dpi(2), 0, 0),
+                Padding = Padding.Empty
+            };
+            _chkKeepAwake = new GlassCheckBox
+            {
+                Name = "chkKeepAwake",
+                Text = "Keep PC awake while hosts run",
                 AutoSize = true,
                 Checked = AntigravityCore.GetRcKeepAwakeConfig(),
-                Margin = new Padding(0, Dpi(2), 0, 0)
+                ForeColor = GlassTheme.TextHi,
+                BackColor = GlassTheme.Shell,
+                Font = GlassTheme.TypeScale.Body,
+                Margin = Padding.Empty
             };
             _chkKeepAwake.CheckedChanged += (_, _) =>
             {
                 AntigravityCore.SetRcKeepAwakeConfig(_chkKeepAwake.Checked);
                 (Owner as MainForm)?.UpdatePowerKeepAwake();
             };
-            _toolTip.SetToolTip(_chkKeepAwake, "Uses Windows execution state (ES_SYSTEM_REQUIRED) to keep CPU and Wi-Fi awake while headless Remote Control hosts are active. The screen can still turn off normally. Released when all hosts stop or AgVerse exits.");
+            _toolTip.SetToolTip(_chkKeepAwake, "Uses Windows execution state (ES_SYSTEM_REQUIRED) to keep CPU and Wi-Fi awake while headless Remote Control hosts are active.");
 
-            toggleRow.Controls.Add(_chkTray, 0, 0);
-            toggleRow.Controls.Add(_chkAutoStart, 1, 0);
-            toggleRow.Controls.Add(_chkKeepAwake, 0, 1);
-            toggleRow.SetColumnSpan(_chkKeepAwake, 2);
-
-            topFlow.Controls.Add(prefixRow, 0, 0);
-            topFlow.Controls.Add(toggleRow, 0, 1);
-            topBox.Controls.Add(topFlow);
-            root.Controls.Add(topBox, 0, 1);
-
-            // 2. Profile ListView
-            _lv = new ListView
+            var lblAwakeHint = new Label
             {
+                Name = "lblKeepAwakeHint",
+                Text = "— helps prevent Wi-Fi disconnect on battery (screen can still turn off)",
+                AutoSize = true,
+                UseMnemonic = false,
+                ForeColor = GlassTheme.TextLo,
+                Font = GlassTheme.TypeScale.Caption,
+                Margin = new Padding(Dpi(6), Dpi(3), 0, 0)
+            };
+            awakeLine.Controls.Add(_chkKeepAwake);
+            awakeLine.Controls.Add(lblAwakeHint);
+
+            lifecycleStack.Controls.Add(_chkTray);
+            lifecycleStack.Controls.Add(_chkAutoStart);
+            lifecycleStack.Controls.Add(awakeLine);
+
+            configStack.Controls.Add(prefixRow, 0, 0);
+            configStack.Controls.Add(lifecycleStack, 0, 1);
+            configBand.Controls.Add(configStack);
+            root.Controls.Add(configBand, 0, 2);
+
+            // 3. Dark Owner-Drawn 5-Column Profile ListView
+            _lv = new GlassListView
+            {
+                Name = "lvRcProfiles",
+                AccessibleName = "Remote Control Profiles Table",
                 Dock = DockStyle.Fill,
                 View = View.Details,
                 CheckBoxes = true,
-                FullRowSelect = true,
                 MultiSelect = false,
-                HideSelection = false,
-                GridLines = true,
-                BorderStyle = BorderStyle.FixedSingle,
-                BackColor = Color.White,
-                Margin = new Padding(0, 0, 0, Dpi(8))
+                Margin = new Padding(0, Dpi(6), 0, Dpi(6))
             };
-            _lv.Columns.Add("Enable / Profile", Dpi(145));
-            _lv.Columns.Add("Account Email", Dpi(205));
-            _lv.Columns.Add("Static Host Name", Dpi(225));
-            _lv.Columns.Add("Status", Dpi(130));
-            _lv.Columns.Add("RAM (Priv)", Dpi(80));
+            _lv.Columns.Add("Enable / Profile", Dpi(175), HorizontalAlignment.Left);
+            _lv.Columns.Add("Account Email", Dpi(215), HorizontalAlignment.Left);
+            _lv.Columns.Add("Static Host Name", Dpi(240), HorizontalAlignment.Left);
+            _lv.Columns.Add("Status", Dpi(155), HorizontalAlignment.Left);
+            _lv.Columns.Add("RAM (Priv)", Dpi(96), HorizontalAlignment.Right);
+
+            GlassTheme.ApplyDarkListView(_lv, new GlassTheme.DarkListViewOptions
+            {
+                RowHeight = 29,
+                GetHoveredItem = () => _lv.HoveredItem,
+                ColumnAlignment = col => col == 4 ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                ItemNameColor = item => (item.Tag as RowMeta)?.IsDefault == true ? GlassTheme.DefaultGreen : GlassTheme.TextHi,
+                SubItemPill = (item, col) =>
+                {
+                    if (col != 3) return null;
+                    var sc = (item.Tag as RowMeta)?.StatusColor ?? GlassTheme.TextLo;
+                    if (sc == GlassTheme.Live) return (GlassTheme.Live, GlassTheme.LiveBg, GlassTheme.LiveBorder, GlassTheme.Live);
+                    if (sc == GlassTheme.Info) return (GlassTheme.Info, GlassTheme.InfoBg, GlassTheme.InfoBorder, GlassTheme.Info);
+                    if (sc == GlassTheme.Warn) return (GlassTheme.Warn, GlassTheme.WarnBg, GlassTheme.WarnBorder, GlassTheme.WarnAlertFg);
+                    if (sc == GlassTheme.Error) return (GlassTheme.Error, GlassTheme.ErrorBg, GlassTheme.ErrorBorder, GlassTheme.Error);
+                    return (GlassTheme.TextLo, GlassTheme.Control, GlassTheme.Border, GlassTheme.TextMid);
+                },
+                SubItemStyle = (item, col) =>
+                {
+                    var meta = item.Tag as RowMeta;
+                    return col switch
+                    {
+                        1 => (false, Color.Empty, GlassTheme.TextMid, false),
+                        2 => (false, Color.Empty, GlassTheme.TextHi, true),
+                        3 => (true, meta?.StatusColor ?? GlassTheme.TextLo, meta?.StatusColor ?? GlassTheme.TextLo, false),
+                        4 => (false, Color.Empty, GlassTheme.TextMid, true),
+                        _ => (false, Color.Empty, meta?.IsDefault == true ? GlassTheme.DefaultGreen : GlassTheme.TextHi, false)
+                    };
+                }
+            });
+
+            _lv.HandleCreated += (_, _) =>
+            {
+                if (_lv.Items.Count > 0)
+                {
+                    _isRealizingHandle = true;
+                    if (IsHandleCreated)
+                        BeginInvoke((Action)(() => _isRealizingHandle = false));
+                    else
+                        _isRealizingHandle = false;
+                }
+            };
             _lv.ItemChecked += OnItemChecked;
             _lv.SelectedIndexChanged += (_, _) => UpdateSelectionUI();
             _lv.DoubleClick += (_, _) => OnEditHostname();
-            root.Controls.Add(_lv, 0, 2);
+            _lv.Resize += (_, _) => AdjustColumnWidths();
+            Shown += (_, _) => AdjustColumnWidths();
+            root.Controls.Add(_lv, 0, 3);
 
-            // 3. Detail strip
+            // 4. Detail Strip + Copy Host
             var detailBox = new Panel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
-                BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle,
-                Padding = new Padding(Dpi(8), Dpi(6), Dpi(8), Dpi(6)),
-                Margin = new Padding(0, 0, 0, Dpi(8))
-            };
-            var detailStack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                RowCount = 2,
-                ColumnCount = 1,
+                Padding = new Padding(0, Dpi(9), 0, Dpi(9)),
                 Margin = Padding.Empty
             };
+            detailBox.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, 0, detailBox.Width, 0);
+                e.Graphics.DrawLine(pen, 0, detailBox.Height - 1, detailBox.Width, detailBox.Height - 1);
+            };
+
+            var detailTop = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = Dpi(28),
+                BackColor = Color.Transparent
+            };
+            _btnCopyHost = new GlassButton
+            {
+                Name = "btnCopyHost",
+                AccessibleName = "Copy Host",
+                Text = Localization.T("rc_btn_copy_host"),
+                Variant = ButtonVariant.Secondary,
+                Dock = DockStyle.Right,
+                Width = Dpi(106),
+                Height = Dpi(26),
+                Font = GlassTheme.CreateUiFont(8.25f),
+                IconPainter = GlassIcons.Copy
+            };
+            _btnCopyHost.Width = MeasureGlassButtonWidth(_btnCopyHost, Dpi(96));
+            _btnCopyHost.Click += OnCopyHostClick;
+
             _lblDetail = new Label
             {
+                Name = "lblRcDetail",
                 Text = "Select a profile to view live Remote Control details.",
-                AutoSize = false,
-                AutoEllipsis = true,
                 Dock = DockStyle.Fill,
-                Height = Dpi(18),
-                ForeColor = Color.FromArgb(31, 35, 40),
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Regular)
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = GlassTheme.CreateUiFont(8.75f),
+                ForeColor = GlassTheme.TextHi
             };
+            detailTop.Controls.Add(_lblDetail);
+            detailTop.Controls.Add(_btnCopyHost);
+
             _lblPhoneTip = new Label
             {
+                Name = "lblRcPhoneTip",
                 Text = "Phone: open Antigravity Mobile, switch to the profile's Google account, and pick its static host name.",
-                AutoSize = false,
+                Dock = DockStyle.Top,
+                Height = Dpi(20),
                 AutoEllipsis = true,
-                Dock = DockStyle.Fill,
-                Height = Dpi(18),
-                ForeColor = Color.FromArgb(87, 96, 106),
-                Font = new Font("Segoe UI", 8.2F, FontStyle.Italic)
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = GlassTheme.CreateUiFont(8.25f),
+                ForeColor = GlassTheme.TextMid
             };
-            detailStack.Controls.Add(_lblDetail, 0, 0);
-            detailStack.Controls.Add(_lblPhoneTip, 0, 1);
-            detailBox.Controls.Add(detailStack);
-            root.Controls.Add(detailBox, 0, 3);
 
-            // 4. Button bar
-            var btnRow = new TableLayoutPanel
+            detailBox.Controls.Add(_lblPhoneTip);
+            detailBox.Controls.Add(detailTop);
+            root.Controls.Add(detailBox, 0, 4);
+
+            // 5. Footer Action Bar
+            var btnRow = new Panel
             {
                 Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 2,
-                RowCount = 1,
+                Height = Dpi(42),
+                Padding = new Padding(0, Dpi(10), 0, 0),
                 Margin = Padding.Empty
             };
-            btnRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-            btnRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
 
             var leftBtns = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill,
+                Dock = DockStyle.Left,
                 AutoSize = true,
-                WrapContents = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
                 FlowDirection = FlowDirection.LeftToRight,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            _btnEditName = new GlassButton
+            {
+                Name = "btnEditName",
+                Text = Localization.T("rc_btn_edit_name"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(104), Dpi(31)),
+                Margin = new Padding(0, 0, Dpi(6), 0)
+            };
+            _btnEditName.Width = MeasureGlassButtonWidth(_btnEditName, Dpi(96));
+            _btnEditName.Click += (_, _) => OnEditHostname();
+
+            _btnStartSel = new GlassButton
+            {
+                Name = "btnStartSelected",
+                Text = Localization.T("rc_btn_start"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(86), Dpi(31)),
+                IconPainter = GlassIcons.Play,
+                Margin = new Padding(0, 0, Dpi(6), 0)
+            };
+            _btnStartSel.Width = MeasureGlassButtonWidth(_btnStartSel, Dpi(82));
+            _btnStartSel.Click += OnStartSelected;
+
+            _btnStopSel = new GlassButton
+            {
+                Name = "btnStopSelected",
+                Text = Localization.T("rc_btn_stop"),
+                Variant = ButtonVariant.DangerTint,
+                Size = new Size(Dpi(86), Dpi(31)),
+                IconPainter = GlassIcons.Stop,
+                Margin = new Padding(0, 0, Dpi(6), 0)
+            };
+            _btnStopSel.Width = MeasureGlassButtonWidth(_btnStopSel, Dpi(82));
+            _btnStopSel.Click += OnStopSelected;
+
+            _btnDashboard = new GlassButton
+            {
+                Name = "btnOpenWeb",
+                Text = Localization.T("rc_btn_open_web"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(96), Dpi(31)),
                 Margin = Padding.Empty
             };
-            _btnEditName = MakeBtn("Edit Name…", Dpi(31), Dpi(96), false, Color.White, Color.FromArgb(31, 35, 40), Color.FromArgb(208, 215, 222));
-            _btnEditName.Click += (_, _) => OnEditHostname();
-            _btnStartSel = MakeBtn("▶ Start", Dpi(31), Dpi(82), true, Color.FromArgb(26, 127, 55), Color.White, Color.FromArgb(20, 108, 46));
-            _btnStartSel.Click += OnStartSelected;
-            _btnStopSel = MakeBtn("■ Stop", Dpi(31), Dpi(78), false, Color.White, Color.FromArgb(207, 34, 46), Color.FromArgb(238, 195, 200));
-            _btnStopSel.Click += OnStopSelected;
-            _btnDashboard = MakeBtn("Open Web", Dpi(31), Dpi(88), false, Color.White, Color.FromArgb(9, 105, 218), Color.FromArgb(208, 215, 222));
+            _btnDashboard.Width = MeasureGlassButtonWidth(_btnDashboard, Dpi(90));
             _btnDashboard.Click += (_, _) =>
             {
                 try { Process.Start(new ProcessStartInfo("https://antigravity.google.com") { UseShellExecute = true }); }
@@ -298,53 +610,120 @@ namespace AgVerse
 
             var rightBtns = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill,
+                Dock = DockStyle.Right,
                 AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
-                FlowDirection = FlowDirection.RightToLeft,
+                FlowDirection = FlowDirection.LeftToRight,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            _btnStartAll = new GlassButton
+            {
+                Name = "btnStartAllEnabled",
+                AccessibleName = "Start All Enabled",
+                Text = Localization.T("rc_btn_start_all"),
+                Variant = ButtonVariant.Luminous,
+                Size = new Size(Dpi(142), Dpi(31)),
+                Font = GlassTheme.TypeScale.ButtonCta,
+                Margin = new Padding(0, 0, Dpi(6), 0)
+            };
+            _btnStartAll.Width = MeasureGlassButtonWidth(_btnStartAll, Dpi(130));
+            _btnStartAll.Click += OnStartAllEnabled;
+
+            _btnStopAll = new GlassButton
+            {
+                Name = "btnStopAll",
+                Text = Localization.T("rc_btn_stop_all"),
+                Variant = ButtonVariant.DangerTint,
+                Size = new Size(Dpi(90), Dpi(31)),
+                Margin = new Padding(0, 0, Dpi(6), 0)
+            };
+            _btnStopAll.Width = MeasureGlassButtonWidth(_btnStopAll, Dpi(86));
+            _btnStopAll.Click += OnStopAll;
+            _toolTip.SetToolTip(_btnStopAll, "Stops headless hosts only; Desktop App sessions stay open");
+
+            _btnClose = new GlassButton
+            {
+                Name = "btnCloseRc",
+                Text = Localization.T("btn_close"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(80), Dpi(31)),
                 Margin = Padding.Empty
             };
-            _btnClose = MakeBtn("Close", Dpi(31), Dpi(74), false, Color.White, Color.FromArgb(31, 35, 40), Color.FromArgb(208, 215, 222));
+            _btnClose.Width = MeasureGlassButtonWidth(_btnClose, Dpi(76));
             _btnClose.Click += (_, _) => Close();
-            _btnStopAll = MakeBtn("Stop All", Dpi(31), Dpi(84), false, Color.White, Color.FromArgb(207, 34, 46), Color.FromArgb(238, 195, 200));
-            _btnStopAll.Click += OnStopAll;
-            _btnStartAll = MakeBtn("Start All Enabled", Dpi(31), Dpi(126), true, Color.FromArgb(9, 105, 218), Color.White, Color.FromArgb(8, 90, 190));
-            _btnStartAll.Click += OnStartAllEnabled;
-            rightBtns.Controls.AddRange(new Control[] { _btnClose, _btnStopAll, _btnStartAll });
 
-            btnRow.Controls.Add(leftBtns, 0, 0);
-            btnRow.Controls.Add(rightBtns, 1, 0);
-            root.Controls.Add(btnRow, 0, 4);
+            rightBtns.Controls.AddRange(new Control[] { _btnStartAll, _btnStopAll, _btnClose });
 
+            btnRow.Controls.Add(leftBtns);
+            btnRow.Controls.Add(rightBtns);
+            root.Controls.Add(btnRow, 0, 5);
+
+            CancelButton = _btnClose;
             Controls.Add(root);
 
             _refreshTimer = new System.Windows.Forms.Timer { Interval = 2000 };
-            _refreshTimer.Tick += (_, _) =>
-            {
-                Task.Run(() => RemoteControlService.RefreshDesktopAppCache(false));
-                PopulateRows(forceDesktopRefresh: false);
-            };
+            _refreshTimer.Tick += OnRefreshTimerTick;
             _refreshTimer.Start();
         }
 
-        private Button MakeBtn(string text, int h, int w, bool bold, Color bg, Color fg, Color border)
+        private void AdjustColumnWidths()
         {
-            var b = new Button
+            if (_lv == null || _lv.Columns.Count < 5) return;
+            int w = _lv.ClientSize.Width;
+            if (w <= 100) return;
+            int usable = Math.Max(100, w);
+            int c0 = Math.Max(Dpi(132), (int)(usable * 0.19));
+            int c1 = Math.Max(Dpi(148), (int)(usable * 0.24));
+            int c3 = Math.Max(Dpi(118), (int)(usable * 0.17));
+            int c4 = Math.Max(Dpi(78), (int)(usable * 0.11));
+            int c2 = Math.Max(Dpi(120), usable - c0 - c1 - c3 - c4);
+            _lv.Columns[0].Width = c0;
+            _lv.Columns[1].Width = c1;
+            _lv.Columns[2].Width = c2;
+            _lv.Columns[3].Width = c3;
+            _lv.Columns[4].Width = c4;
+        }
+
+        private void OnRefreshTimerTick(object? sender, EventArgs e)
+        {
+            RefreshDesktopCacheAsync(force: false);
+        }
+
+        private void RefreshDesktopCacheAsync(bool force)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (Interlocked.CompareExchange(ref _desktopScanInFlight, 1, 0) != 0)
             {
-                Text = text,
-                Height = h,
-                Width = w,
-                FlatStyle = FlatStyle.Flat,
-                UseVisualStyleBackColor = false,
-                BackColor = bg,
-                ForeColor = fg,
-                Font = new Font("Segoe UI", 8.8F, bold ? FontStyle.Bold : FontStyle.Regular),
-                Cursor = Cursors.Hand,
-                Margin = new Padding(0, 0, Dpi(6), 0)
-            };
-            b.FlatAppearance.BorderSize = 1;
-            b.FlatAppearance.BorderColor = border;
-            return b;
+                if (!force) PopulateRows(forceDesktopRefresh: false);
+                return;
+            }
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    RemoteControlService.RefreshDesktopAppCache(force);
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _desktopScanInFlight, 0);
+                }
+            }).ContinueWith(_ =>
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    try
+                    {
+                        BeginInvoke((Action)(() =>
+                        {
+                            if (!IsDisposed) PopulateRows(forceDesktopRefresh: false);
+                        }));
+                    }
+                    catch { }
+                }
+            });
         }
 
         private void OnServiceStatusChanged()
@@ -362,13 +741,13 @@ namespace AgVerse
 
         private string? GetSelectedProfileName()
         {
-            return _lv.SelectedItems.Count > 0 ? _lv.SelectedItems[0].Tag as string : null;
+            return _lv.SelectedItems.Count > 0 ? (_lv.SelectedItems[0].Tag as RowMeta)?.ProfileName : null;
         }
 
         private void PopulateRows(bool forceDesktopRefresh)
         {
             string? keepSelected = GetSelectedProfileName();
-            var profiles = AntigravityCore.GetProfiles(syncVault: false);
+            var profiles = AntigravityCore.GetOrderedProfiles(syncVault: false);
 
             _isPopulating = true;
             _lv.BeginUpdate();
@@ -376,58 +755,75 @@ namespace AgVerse
             {
                 if (forceDesktopRefresh) RemoteControlService.RefreshDesktopAppCache(true);
 
-                // Rebuild only if profile list changed; otherwise update in place to avoid flicker
                 bool sameShape = _lv.Items.Count == profiles.Count &&
-                    Enumerable.Range(0, profiles.Count).All(i => string.Equals(_lv.Items[i].Tag as string, profiles[i].Name, StringComparison.OrdinalIgnoreCase));
+                    Enumerable.Range(0, profiles.Count).All(i =>
+                        string.Equals((_lv.Items[i].Tag as RowMeta)?.ProfileName, profiles[i].Name, StringComparison.OrdinalIgnoreCase));
 
                 if (!sameShape) _lv.Items.Clear();
+
+                int liveCount = 0;
+                int headlessCount = 0;
+                double totalRam = 0;
 
                 for (int i = 0; i < profiles.Count; i++)
                 {
                     var p = profiles[i];
                     var snap = RemoteControlService.GetSnapshot(p.Name, forceDesktopRefresh: false, allowProcessScan: false);
                     var (email, hasToken, _, _) = TokenService.GetTokenSummary(p.Path);
+                    bool isDefault = VaultBridge.IsProfileActiveInIde(p.Name, p.Path);
+                    string displayName = isDefault ? $"{p.Name} ★" : p.Name;
                     string emailCol = hasToken ? email : "(no account)";
                     var (statusText, statusColor) = FormatStatus(snap);
                     string ramText = snap.PrivateRamMb > 0 ? $"{snap.PrivateRamMb:0} MB" : "—";
-                    var targetFont = snap.State is RcRuntimeState.Connected or RcRuntimeState.RunningDesktopApp
-                        ? _boldRowFont
-                        : _regularRowFont;
+
+                    if (snap.IsLiveAnywhere) liveCount++;
+                    if (snap.IsRunning)
+                    {
+                        headlessCount++;
+                        totalRam += snap.PrivateRamMb;
+                    }
+
+                    var meta = new RowMeta
+                    {
+                        ProfileName = p.Name,
+                        IsDefault = isDefault,
+                        StatusColor = statusColor
+                    };
 
                     if (!sameShape)
                     {
-                        var item = new ListViewItem(p.Name)
+                        var item = new ListViewItem(displayName)
                         {
-                            Tag = p.Name,
+                            Tag = meta,
                             Checked = snap.EnabledInConfig,
                             UseItemStyleForSubItems = false
                         };
                         item.SubItems.Add(emailCol);
                         item.SubItems.Add(snap.Hostname);
-                        var stSub = item.SubItems.Add(statusText);
-                        stSub.ForeColor = statusColor;
-                        stSub.Font = targetFont;
+                        item.SubItems.Add(statusText);
                         item.SubItems.Add(ramText);
                         _lv.Items.Add(item);
                     }
                     else
                     {
                         var item = _lv.Items[i];
+                        item.Tag = meta;
+                        if (item.Text != displayName) item.Text = displayName;
                         if (item.Checked != snap.EnabledInConfig) item.Checked = snap.EnabledInConfig;
                         if (item.SubItems[1].Text != emailCol) item.SubItems[1].Text = emailCol;
                         if (item.SubItems[2].Text != snap.Hostname) item.SubItems[2].Text = snap.Hostname;
                         if (item.SubItems[3].Text != statusText) item.SubItems[3].Text = statusText;
-                        if (item.SubItems[3].ForeColor != statusColor) item.SubItems[3].ForeColor = statusColor;
-                        if (!ReferenceEquals(item.SubItems[3].Font, targetFont)) item.SubItems[3].Font = targetFont;
                         if (item.SubItems[4].Text != ramText) item.SubItems[4].Text = ramText;
                     }
                 }
+
+                _lblSummary.Text = $"{liveCount} live  ·  {headlessCount} headless ({totalRam:0} MB priv)";
 
                 if (!string.IsNullOrEmpty(keepSelected))
                 {
                     foreach (ListViewItem it in _lv.Items)
                     {
-                        if (string.Equals(it.Tag as string, keepSelected, StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals((it.Tag as RowMeta)?.ProfileName, keepSelected, StringComparison.OrdinalIgnoreCase))
                         {
                             it.Selected = true;
                             break;
@@ -450,25 +846,37 @@ namespace AgVerse
 
         private static (string Text, Color Color) FormatStatus(RcStatusSnapshot s) => s.State switch
         {
-            RcRuntimeState.Connected => ("● Connected", Color.FromArgb(21, 128, 61)),
-            RcRuntimeState.Starting => ("● Starting", Color.FromArgb(29, 78, 216)),
-            RcRuntimeState.Reconnecting => ("● Reconnecting", Color.FromArgb(180, 83, 9)),
-            RcRuntimeState.RunningAttached => ($"● Live ({s.Pid})", Color.FromArgb(21, 128, 61)),
-            RcRuntimeState.RunningDesktopApp => (s.EnabledInConfig ? "● App (RC On)" : "● App (RC Off)", Color.FromArgb(3, 105, 161)),
-            RcRuntimeState.AuthError => ("● Auth Expired", Color.FromArgb(185, 28, 28)),
-            RcRuntimeState.Error => ("● Error", Color.FromArgb(185, 28, 28)),
-            _ => (s.EnabledInConfig ? "○ Stopped" : "— Off", Color.FromArgb(100, 116, 139))
+            RcRuntimeState.Connected => ("Connected", GlassTheme.Live),
+            RcRuntimeState.Starting => ("Starting", GlassTheme.Info),
+            RcRuntimeState.Reconnecting => ("Reconnecting", GlassTheme.Warn),
+            RcRuntimeState.RunningAttached => ($"Live ({s.Pid})", GlassTheme.Live),
+            RcRuntimeState.RunningDesktopApp => (s.EnabledInConfig ? "App (RC On)" : "App (RC Off)", GlassTheme.Info),
+            RcRuntimeState.AuthError => ("Auth Expired", GlassTheme.Error),
+            RcRuntimeState.Error => ("Error", GlassTheme.Error),
+            _ => (s.EnabledInConfig ? "Stopped" : "Off", GlassTheme.TextLo)
         };
+
+        private void UpdateHostPreview()
+        {
+            string? sel = GetSelectedProfileName();
+            string cleanPrefix = AntigravityCore.SanitizeHostnameSlug(_txtPrefix.Text);
+            string targetProfile = sel ?? (_lv.Items.Count > 0 ? ((_lv.Items[0].Tag as RowMeta)?.ProfileName ?? "profile") : "profile");
+            _lblHostPreview.Text = $"Preview: {AntigravityCore.BuildRcHostname(cleanPrefix, targetProfile)}";
+        }
 
         private void UpdateSelectionUI()
         {
+            UpdateHostPreview();
+
             string? sel = GetSelectedProfileName();
             if (string.IsNullOrEmpty(sel))
             {
                 _btnEditName.Enabled = false;
                 _btnStartSel.Enabled = false;
                 _btnStopSel.Enabled = false;
+                _btnCopyHost.Enabled = false;
                 _lblDetail.Text = "Select a profile to view live Remote Control details.";
+                _lblPhoneTip.Text = "Check a row to include it in Start All Enabled.";
                 return;
             }
 
@@ -477,12 +885,14 @@ namespace AgVerse
             var (email, hasToken, _, _) = TokenService.GetTokenSummary(profPath);
 
             _btnEditName.Enabled = true;
+            _btnCopyHost.Enabled = !string.IsNullOrWhiteSpace(snap.Hostname);
+            _btnCopyHost.Tag = snap.Hostname;
             _btnStartSel.Enabled = hasToken && !snap.IsLiveAnywhere;
             _btnStopSel.Enabled = snap.IsRunning;
 
-            _lblDetail.Text = $"{sel}  •  {snap.Hostname}" +
-                (snap.Pid > 0 ? $"  •  PID {snap.Pid} ({snap.PrivateRamMb:0.0} MB priv)" : "") +
-                $"  •  {snap.LastMessage}";
+            _lblDetail.Text = $"{sel}  ·  {snap.Hostname}" +
+                (snap.Pid > 0 ? $"  ·  PID {snap.Pid} ({snap.PrivateRamMb:0.0} MB priv)" : "") +
+                $"  ·  {snap.LastMessage}";
 
             _lblPhoneTip.Text = !hasToken
                 ? $"Sign in via Refresh Token on main window before starting {sel}."
@@ -491,17 +901,40 @@ namespace AgVerse
                     : $"Phone: switch Antigravity Mobile to {email} → select \"{snap.Hostname}\"";
         }
 
+        private void OnCopyHostClick(object? sender, EventArgs e)
+        {
+            string? host = _btnCopyHost.Tag as string;
+            if (!string.IsNullOrWhiteSpace(host))
+            {
+                try
+                {
+                    Clipboard.SetText(host);
+                    _toolTip.Show($"Copied: {host}", _btnCopyHost, 0, _btnCopyHost.Height + 4, 1500);
+                }
+                catch { }
+            }
+        }
+
         private void OnItemChecked(object? sender, ItemCheckedEventArgs e)
         {
-            if (_isPopulating) return;
-            if (e.Item.Tag is not string name) return;
-            string profPath = Path.Combine(AntigravityCore.ProfilesDir, name);
+            if (_isPopulating || _isRealizingHandle || !_lv.IsHandleCreated) return;
+            if (e.Item?.Tag is not RowMeta meta) return;
+
+            string profPath = Path.Combine(AntigravityCore.ProfilesDir, meta.ProfileName);
             var cur = AntigravityCore.GetRemoteControlSettings(profPath);
             if (cur.Enabled != e.Item.Checked)
             {
                 AntigravityCore.SetRemoteControlSettings(profPath, e.Item.Checked, null);
-                UpdateSelectionUI();
             }
+
+            var snap = RemoteControlService.GetSnapshot(meta.ProfileName, forceDesktopRefresh: false, allowProcessScan: false);
+            var (statusText, statusColor) = FormatStatus(snap);
+            meta.StatusColor = statusColor;
+            if (e.Item.SubItems.Count > 3 && e.Item.SubItems[3].Text != statusText)
+            {
+                e.Item.SubItems[3].Text = statusText;
+            }
+            UpdateSelectionUI();
         }
 
         private void OnApplyPrefixAll(object? sender, EventArgs e)
@@ -528,32 +961,79 @@ namespace AgVerse
 
             using var dlg = new Form
             {
+                Name = "EditRcHostnameDialog",
                 Text = $"Edit Remote Control Name — {name}",
-                Size = new Size(Dpi(420), Dpi(170)),
+                AutoScaleMode = AutoScaleMode.None,
+                Size = new Size(Dpi(440), Dpi(180)),
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 StartPosition = FormStartPosition.CenterParent,
                 MaximizeBox = false,
                 MinimizeBox = false,
-                Font = Font
+                BackColor = GlassTheme.Shell,
+                ForeColor = GlassTheme.TextHi,
+                Font = Font,
+                Icon = Icon
             };
-            var lbl = new Label { Text = "Static host name (lowercase letters, digits, hyphens):", Location = new Point(Dpi(14), Dpi(14)), AutoSize = true };
-            var txt = new TextBox { Text = cur.Hostname, Location = new Point(Dpi(14), Dpi(38)), Width = Dpi(374) };
-            var btnReset = new Button { Text = "Reset Default", Location = new Point(Dpi(14), Dpi(76)), Size = new Size(Dpi(108), Dpi(30)) };
+            GlassTheme.ApplyDarkTitleBar(dlg);
+
+            var lbl = new Label
+            {
+                Text = "Static host name (lowercase letters, digits, hyphens):",
+                Location = new Point(Dpi(16), Dpi(16)),
+                AutoSize = true,
+                ForeColor = GlassTheme.TextMid
+            };
+            var txt = new GlassTextBox
+            {
+                Text = cur.Hostname,
+                UseMonospace = true,
+                Location = new Point(Dpi(16), Dpi(42)),
+                Size = new Size(Dpi(390), Dpi(30))
+            };
+            var btnReset = new GlassButton
+            {
+                Text = "Reset Default",
+                Variant = ButtonVariant.Secondary,
+                Location = new Point(Dpi(16), Dpi(88)),
+                Size = new Size(Dpi(114), Dpi(30))
+            };
             btnReset.Click += (_, _) => txt.Text = AntigravityCore.BuildRcHostname(AntigravityCore.GetRcPrefixConfig(), name);
-            var btnOk = new Button { Text = "Save", DialogResult = DialogResult.OK, Location = new Point(Dpi(224), Dpi(76)), Size = new Size(Dpi(78), Dpi(30)) };
-            var btnCancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(Dpi(310), Dpi(76)), Size = new Size(Dpi(78), Dpi(30)) };
+
+            var btnOk = new GlassButton
+            {
+                Text = Localization.T("btn_save"),
+                Variant = ButtonVariant.Luminous,
+                DialogResult = DialogResult.OK,
+                Location = new Point(Dpi(236), Dpi(88)),
+                Size = new Size(Dpi(80), Dpi(30))
+            };
+            var btnCancel = new GlassButton
+            {
+                Text = Localization.T("btn_cancelar"),
+                Variant = ButtonVariant.Secondary,
+                DialogResult = DialogResult.Cancel,
+                Location = new Point(Dpi(324), Dpi(88)),
+                Size = new Size(Dpi(82), Dpi(30))
+            };
+
             dlg.Controls.AddRange(new Control[] { lbl, txt, btnReset, btnOk, btnCancel });
             dlg.AcceptButton = btnOk;
             dlg.CancelButton = btnCancel;
+            dlg.Shown += (_, _) => { txt.Focus(); txt.SelectAll(); };
 
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
                 string sanitized = AntigravityCore.SanitizeHostnameSlug(txt.Text);
                 AntigravityCore.SetRemoteControlSettings(profPath, null, sanitized);
-                var snap = RemoteControlService.GetSnapshot(name);
+                var snap = RemoteControlService.GetSnapshot(name, forceDesktopRefresh: false, allowProcessScan: false);
                 if (snap.IsRunning)
                 {
-                    var restart = MessageBox.Show(this, $"Host name saved as '{sanitized}'. Restart '{name}' now so the new name takes effect?", "Remote Control", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    var restart = MessageBox.Show(
+                        this,
+                        $"Host name saved as '{sanitized}'. Restart '{name}' now so the new name takes effect?",
+                        "Remote Control",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question);
                     if (restart == DialogResult.Yes)
                     {
                         Task.Run(() => RemoteControlService.RestartProfile(name));
@@ -569,6 +1049,7 @@ namespace AgVerse
             if (string.IsNullOrEmpty(name)) return;
             _btnStartSel.Enabled = false;
             var (ok, msg) = await Task.Run(() => RemoteControlService.StartProfile(name));
+            if (IsDisposed) return;
             PopulateRows(forceDesktopRefresh: false);
             if (!ok)
                 MessageBox.Show(this, msg, "Remote Control", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -580,6 +1061,7 @@ namespace AgVerse
             if (string.IsNullOrEmpty(name)) return;
             _btnStopSel.Enabled = false;
             await Task.Run(() => RemoteControlService.StopProfile(name));
+            if (IsDisposed) return;
             PopulateRows(forceDesktopRefresh: false);
         }
 
@@ -591,6 +1073,7 @@ namespace AgVerse
             try
             {
                 var (started, skipped, errors) = await Task.Run(RemoteControlService.StartAllEnabled);
+                if (IsDisposed) return;
                 PopulateRows(forceDesktopRefresh: false);
                 string summary = $"Started: {started}\nAlready live / skipped: {skipped}";
                 if (errors.Count > 0)
@@ -602,8 +1085,11 @@ namespace AgVerse
             }
             finally
             {
-                _btnStartAll.Text = orig;
-                _btnStartAll.Enabled = true;
+                if (!IsDisposed)
+                {
+                    _btnStartAll.Text = orig;
+                    _btnStartAll.Enabled = true;
+                }
             }
         }
 
@@ -611,6 +1097,7 @@ namespace AgVerse
         {
             _btnStopAll.Enabled = false;
             await Task.Run(RemoteControlService.StopAll);
+            if (IsDisposed) return;
             PopulateRows(forceDesktopRefresh: false);
             _btnStopAll.Enabled = true;
         }

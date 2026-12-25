@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Windows.Forms;
 
 namespace AgVerse
@@ -35,36 +34,48 @@ namespace AgVerse
         private readonly HashSet<string> _checkedProjectIds = new(StringComparer.OrdinalIgnoreCase);
 
         private bool _isPopulating = false;
+        private bool _isRealizingHandle = false;
         private bool _isUpdatingProfileCombo = false;
         private bool _hasUnsavedChanges = false;
         private FilterMode _currentFilter = FilterMode.All;
         private string _searchFilter = "";
         private int _sortColumn = 1;
         private SortOrder _sortOrder = SortOrder.Ascending;
+        private bool _isAdjustingColumns = false;
 
         // UI Controls
-        private ComboBox _cbProfile = null!;
-        private TextBox _txtSearch = null!;
-        private Button _btnSyncAll = null!;
-        private Button _btnRefresh = null!;
+        private Label _lblWinSubtitle = null!;
+        private GlassComboBox _cbProfile = null!;
+        private GlassButton _btnRefreshToken = null!;
+        private GlassTextBox _txtSearch = null!;
+        private GlassButton _btnSyncAll = null!;
+        private GlassButton _btnRefresh = null!;
         private readonly ToolTip _toolTip = new();
 
-        private Button _btnPillAll = null!;
-        private Button _btnPillShared = null!;
-        private Button _btnPillUnsynced = null!;
-        private Button _btnPillExcluded = null!;
-        private Button _btnPillArchived = null!;
+        private GlassButton _btnPillAll = null!;
+        private GlassButton _btnPillShared = null!;
+        private GlassButton _btnPillUnsynced = null!;
+        private GlassButton _btnPillExcluded = null!;
+        private GlassButton _btnPillArchived = null!;
+        private Label _lblBatchSummary = null!;
+        private GlassButton _btnCheckAll = null!;
+        private GlassButton _btnClearChecks = null!;
 
-        private ListView _lvProjects = null!;
-        private Button _btnToggle = null!;
-        private Button _btnArchiveRestore = null!;
-        private Button _btnOpenFolder = null!;
-        private Button _btnSave = null!;
+        private GlassListView _lvProjects = null!;
+        private Label _lblCountFoot = null!;
+        private GlassButton _btnToggle = null!;
+        private GlassButton _btnArchiveRestore = null!;
+        private GlassButton _btnOpenFolder = null!;
+        private GlassButton _btnSave = null!;
+        private GlassButton _btnClose = null!;
         private ContextMenuStrip _contextMenu = null!;
 
         public ProjectsManagerForm(string? initialProfileName = null)
         {
-            _profiles = AntigravityCore.GetProfiles(syncVault: false);
+            AutoScaleMode = AutoScaleMode.None;
+            GlassTheme.ApplyDarkTitleBar(this);
+
+            _profiles = AntigravityCore.GetOrderedProfiles(syncVault: false);
             _currentProfileName = initialProfileName ?? _profiles.FirstOrDefault()?.Name ?? "Default";
             UpdateProfilePath();
 
@@ -72,7 +83,31 @@ namespace AgVerse
             ReloadProjectsData();
 
             InitializeComponent();
+            GlassTheme.ThemeChanged += OnGlassThemeChanged;
+            FormClosed += (_, _) => GlassTheme.ThemeChanged -= OnGlassThemeChanged;
+        }
+
+        private void OnGlassThemeChanged(GlassPalette prev, GlassPalette next)
+        {
+            if (IsDisposed) return;
+            void Apply()
+            {
+                if (IsDisposed) return;
+                GlassTheme.ApplyThemeTree(this, prev, next);
+                ApplyFilterAndRender();
+            }
+            if (InvokeRequired) BeginInvoke((Action)Apply);
+            else Apply();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            _ = _lvProjects.Handle;
             ApplyFilterAndRender();
+            AdjustColumnWidths();
+            AdjustSearchBoxWidth();
+            BeginInvoke((Action)(() => { if (!IsDisposed) ActiveControl = _lvProjects; }));
         }
 
         private void UpdateProfilePath()
@@ -103,7 +138,7 @@ namespace AgVerse
 
         private void ReloadAllFromDisk()
         {
-            _profiles = AntigravityCore.GetProfiles(syncVault: false);
+            _profiles = AntigravityCore.GetOrderedProfiles(syncVault: false);
             ReloadProjectsData();
             LoadAllExclusions();
             RefreshProfileComboBox();
@@ -150,20 +185,41 @@ namespace AgVerse
 
         private HashSet<string> GetCurrentProfileExclusions() => GetProfileExclusions(_currentProfileName);
 
-        private int Dpi(int px) => (int)Math.Round(px * (DeviceDpi / 96.0f));
+        private int Dpi(int px) => GlassTheme.Dpi(this, px);
+
+        private int MeasureGlassButtonWidth(GlassButton btn, int minWidth = 0)
+        {
+            var sz = string.IsNullOrEmpty(btn.Text)
+                ? Size.Empty
+                : TextRenderer.MeasureText(btn.Text, btn.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            int iconSize = btn.IconPainter != null ? Dpi(13) : 0;
+            int gap = Dpi(6);
+            int w = sz.Width + (iconSize > 0 ? iconSize + (sz.Width > 0 ? gap : 0) : 0);
+            return Math.Max(minWidth, w + Dpi(24));
+        }
 
         private void InitializeComponent()
         {
-            Text = "Manage Projects - AgVerse";
-            Size = new Size(Dpi(920), Dpi(610));
-            MinimumSize = new Size(Dpi(800), Dpi(500));
+            Name = "ProjectsManagerForm";
+            AccessibleName = "Manage Projects";
+            Text = Localization.T("pm_title");
+            GlassTheme.ApplyScaledWindowBounds(this, 1020, 650, 800, 500);
             StartPosition = FormStartPosition.CenterParent;
-            Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            BackColor = GlassTheme.Shell;
+            ForeColor = GlassTheme.TextHi;
+            Font = GlassTheme.TypeScale.Body;
 
-            string iconPath = Path.Combine(AntigravityCore.BaseDir, "icon.ico");
-            if (File.Exists(iconPath))
+            if (Owner?.Icon != null)
             {
-                try { Icon = new Icon(iconPath); } catch { }
+                Icon = Owner.Icon;
+            }
+            else
+            {
+                string iconPath = Path.Combine(AntigravityCore.BaseDir, "icon.ico");
+                if (File.Exists(iconPath))
+                {
+                    try { Icon = new Icon(iconPath); } catch { }
+                }
             }
 
             FormClosing += OnFormClosingPromptUnsaved;
@@ -171,215 +227,353 @@ namespace AgVerse
             var rootLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(Dpi(12)),
-                RowCount = 4,
-                ColumnCount = 1
+                Padding = new Padding(Dpi(18), Dpi(8), Dpi(18), Dpi(14)),
+                RowCount = 6,
+                ColumnCount = 1,
+                BackColor = GlassTheme.Shell
             };
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, Dpi(38))); // Top bar
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, Dpi(38))); // Filter pills bar
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));     // Projects Table
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, Dpi(44))); // Action Toolbar
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 0: Header strip
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 1: Top toolbar
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 2: Filter pills & batch bar
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 3: Projects Table
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 4: Hint strip
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 5: Footer actions
 
-            // 1. Top Bar
-            var topPanel = new Panel
+            // 0. Header Strip
+            var hdrStrip = new Panel
             {
                 Dock = DockStyle.Fill,
                 Height = Dpi(34),
-                Margin = new Padding(0, 0, 0, Dpi(4))
+                Margin = Padding.Empty
             };
-
-            var leftTop = new FlowLayoutPanel
+            hdrStrip.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, hdrStrip.Height - 1, hdrStrip.Width, hdrStrip.Height - 1);
+            };
+            var hdrLeft = new FlowLayoutPanel
             {
                 Dock = DockStyle.Left,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
-                FlowDirection = FlowDirection.LeftToRight,
+                Padding = new Padding(0, Dpi(4), 0, 0),
+                Margin = Padding.Empty
+            };
+            hdrLeft.Controls.Add(new Label
+            {
+                Text = "Manage Projects",
+                AutoSize = true,
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Title,
+                ForeColor = GlassTheme.TextHi,
+                Margin = new Padding(0, 0, Dpi(10), 0)
+            });
+            _lblWinSubtitle = new Label
+            {
+                Name = "lblPmSubtitle",
+                Text = $"{_currentProfileName} · 0 on disk",
+                AutoSize = true,
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Caption,
+                ForeColor = GlassTheme.TextLo,
+                Margin = new Padding(0, Dpi(3), 0, 0)
+            };
+            hdrLeft.Controls.Add(_lblWinSubtitle);
+            hdrStrip.Controls.Add(hdrLeft);
+            rootLayout.Controls.Add(hdrStrip, 0, 0);
+
+            // 1. Top Toolbar (3-column grid so Search NEVER collides with Refresh Token!)
+            var topGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Height = Dpi(44),
+                ColumnCount = 3,
+                RowCount = 1,
+                Padding = new Padding(0, Dpi(10), 0, Dpi(6)),
                 Margin = Padding.Empty,
-                Padding = Padding.Empty
+                BackColor = GlassTheme.Shell
             };
+            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            topGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            var lblProfile = new Label
+            var leftTop = new FlowLayoutPanel
             {
-                Text = "Target Profile:",
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                AutoSize = true,
-                Margin = new Padding(0, Dpi(6), Dpi(8), 0)
-            };
-
-            _cbProfile = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = Dpi(155),
-                Margin = new Padding(0, Dpi(2), 0, 0)
-            };
-            RefreshProfileComboBox();
-            _cbProfile.SelectedIndexChanged += OnProfileChanged;
-
-            var btnRefreshToken = new Button
-            {
-                Text = "↻ " + Localization.T("btn_refresh_token"),
-                Height = Dpi(27),
-                AutoSize = true,
-                Padding = new Padding(Dpi(6), 0, Dpi(6), 0),
-                Margin = new Padding(Dpi(8), Dpi(1), 0, 0),
-                BackColor = Color.FromArgb(245, 248, 255)
-            };
-            btnRefreshToken.Click += OnRefreshProfileTokenClick;
-
-            leftTop.Controls.Add(lblProfile);
-            leftTop.Controls.Add(_cbProfile);
-            leftTop.Controls.Add(btnRefreshToken);
-
-            var rightTop = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
                 FlowDirection = FlowDirection.LeftToRight,
-                Margin = Padding.Empty,
-                Padding = Padding.Empty
+                Margin = new Padding(0, 0, Dpi(14), 0),
+                Padding = Padding.Empty,
+                Anchor = AnchorStyles.Left
             };
-
-            _txtSearch = new TextBox
+            leftTop.Controls.Add(new Label
             {
-                Width = Dpi(155),
-                PlaceholderText = "Search project or folder...",
-                Margin = new Padding(0, Dpi(3), Dpi(6), 0)
+                Text = Localization.T("pm_lbl_profile"),
+                Font = GlassTheme.TypeScale.Label,
+                ForeColor = GlassTheme.TextMid,
+                AutoSize = true,
+                UseMnemonic = false,
+                Margin = new Padding(0, Dpi(6), Dpi(8), 0)
+            });
+
+            _cbProfile = new GlassComboBox
+            {
+                Name = "cbTargetProfile",
+                AccessibleName = "Target Profile",
+                Width = Dpi(150),
+                Height = Dpi(28),
+                Font = GlassTheme.TypeScale.Button,
+                Margin = new Padding(0, 0, Dpi(8), 0)
             };
-            _txtSearch.TextChanged += (s, e) =>
+            RefreshProfileComboBox();
+            _cbProfile.SelectedIndexChanged += OnProfileChanged;
+
+            _btnRefreshToken = new GlassButton
+            {
+                Name = "btnPmRefreshToken",
+                Text = Localization.T("btn_refresh_token"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(130), Dpi(28)),
+                Font = GlassTheme.TypeScale.CaptionMedium,
+                IconPainter = GlassIcons.SyncArrows,
+                Margin = Padding.Empty
+            };
+            _btnRefreshToken.Width = MeasureGlassButtonWidth(_btnRefreshToken, Dpi(118));
+            _btnRefreshToken.Click += OnRefreshProfileTokenClick;
+
+            leftTop.Controls.Add(_cbProfile);
+            leftTop.Controls.Add(_btnRefreshToken);
+
+            _txtSearch = new GlassTextBox
+            {
+                Name = "txtSearchProjects",
+                AccessibleName = "Search projects or folders",
+                Dock = DockStyle.Fill,
+                Height = Dpi(28),
+                PlaceholderText = Localization.T("pm_ph_search"),
+                LeadingIcon = GlassIcons.SearchGlass,
+                Margin = new Padding(0, 0, Dpi(8), 0)
+            };
+            _txtSearch.TextChanged += (_, _) =>
             {
                 _searchFilter = _txtSearch.Text.Trim();
                 ApplyFilterAndRender();
             };
 
-            _btnSyncAll = new Button
+            var rightTop = new FlowLayoutPanel
             {
-                Text = "⚡ " + Localization.T("btn_sync_all"),
-                Height = Dpi(27),
                 AutoSize = true,
-                MinimumSize = new Size(Dpi(96), Dpi(27)),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(0, Dpi(1), Dpi(6), 0),
-                BackColor = Color.FromArgb(240, 246, 255)
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                Anchor = AnchorStyles.Right
             };
+
+            _btnSyncAll = new GlassButton
+            {
+                Name = "btnSyncAll",
+                Text = Localization.T("btn_sync_all"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(106), Dpi(28)),
+                Font = GlassTheme.TypeScale.CaptionMedium,
+                Margin = new Padding(0, 0, Dpi(6), 0)
+            };
+            _btnSyncAll.Width = MeasureGlassButtonWidth(_btnSyncAll, Dpi(96));
             _btnSyncAll.Click += OnSyncAllClick;
             _toolTip.SetToolTip(_btnSyncAll, "Sync all shared projects across Master and every non-excluded profile");
 
-            _btnRefresh = new Button
+            _btnRefresh = new GlassButton
             {
-                Text = "↻ " + Localization.T("btn_refresh"),
-                Height = Dpi(27),
-                AutoSize = true,
-                MinimumSize = new Size(Dpi(86), Dpi(27)),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(0, Dpi(1), 0, 0),
-                BackColor = Color.FromArgb(245, 245, 248)
+                Name = "btnPmRefresh",
+                Text = Localization.T("btn_refresh"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(88), Dpi(28)),
+                Font = GlassTheme.TypeScale.CaptionMedium,
+                Margin = Padding.Empty
             };
+            _btnRefresh.Width = MeasureGlassButtonWidth(_btnRefresh, Dpi(82));
             _btnRefresh.Click += OnRefreshClick;
             _toolTip.SetToolTip(_btnRefresh, "Reload profiles, project files, and sync status from disk");
 
-            rightTop.Controls.Add(_txtSearch);
             rightTop.Controls.Add(_btnSyncAll);
             rightTop.Controls.Add(_btnRefresh);
 
-            topPanel.Controls.Add(rightTop);
-            topPanel.Controls.Add(leftTop);
-            rootLayout.Controls.Add(topPanel, 0, 0);
+            topGrid.Controls.Add(leftTop, 0, 0);
+            topGrid.Controls.Add(_txtSearch, 1, 0);
+            topGrid.Controls.Add(rightTop, 2, 0);
+            rootLayout.Controls.Add(topGrid, 0, 1);
 
-            // 2. Filter Pills Bar
+            // 2. Filter Pills & Batch Summary Bar
+            var filterBand = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Height = Dpi(38),
+                Padding = new Padding(0, Dpi(2), 0, Dpi(8)),
+                Margin = Padding.Empty
+            };
+            filterBand.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, filterBand.Height - 1, filterBand.Width, filterBand.Height - 1);
+            };
+
             var pillsPanel = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill,
-                Height = Dpi(34),
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
-                Margin = new Padding(0, 0, 0, Dpi(4))
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
             };
-
-            _btnPillAll = CreatePillButton("All (0)", FilterMode.All);
-            _btnPillShared = CreatePillButton("● Shared (0)", FilterMode.Shared);
-            _btnPillUnsynced = CreatePillButton("⚡ Unsynced (0)", FilterMode.Unsynced);
-            _btnPillExcluded = CreatePillButton("○ Excluded (0)", FilterMode.Excluded);
-            _btnPillArchived = CreatePillButton("○ Archived (0)", FilterMode.Archived);
-
+            _btnPillAll = CreatePillButton("All (0)", FilterMode.All, null);
+            _btnPillShared = CreatePillButton("Shared (0)", FilterMode.Shared, GlassTheme.Live);
+            _btnPillUnsynced = CreatePillButton("Unsynced (0)", FilterMode.Unsynced, GlassTheme.Warn);
+            _btnPillExcluded = CreatePillButton("Excluded (0)", FilterMode.Excluded, GlassTheme.TextLo);
+            _btnPillArchived = CreatePillButton("Archived (0)", FilterMode.Archived, GlassTheme.TextLo);
             _toolTip.SetToolTip(_btnPillUnsynced, "Projects whose disk presence across profiles does not match sharing/exclusion rules");
+            pillsPanel.Controls.AddRange(new Control[] { _btnPillAll, _btnPillShared, _btnPillUnsynced, _btnPillExcluded, _btnPillArchived });
 
-            var btnCheckAll = new Button
+            var batchPanel = new FlowLayoutPanel
             {
-                Text = "☑ Check All",
-                Height = Dpi(28),
+                Dock = DockStyle.Right,
                 AutoSize = true,
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(Dpi(12), 0, Dpi(4), 0),
-                BackColor = Color.FromArgb(245, 245, 245)
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
             };
-            btnCheckAll.Click += (s, e) => SetAllVisibleChecked(true);
-
-            var btnUncheckAll = new Button
+            _lblBatchSummary = new Label
             {
-                Text = "☐ Clear",
-                Height = Dpi(28),
+                Name = "lblBatchSummary",
+                Text = "0 targeted",
                 AutoSize = true,
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(0, 0, Dpi(4), 0),
-                BackColor = Color.FromArgb(245, 245, 245)
+                Font = GlassTheme.CreateMonoFont(8.25f),
+                ForeColor = GlassTheme.TextMid,
+                Margin = new Padding(0, Dpi(6), Dpi(8), 0)
             };
-            btnUncheckAll.Click += (s, e) => SetAllVisibleChecked(false);
-
-            pillsPanel.Controls.Add(_btnPillAll);
-            pillsPanel.Controls.Add(_btnPillShared);
-            pillsPanel.Controls.Add(_btnPillUnsynced);
-            pillsPanel.Controls.Add(_btnPillExcluded);
-            pillsPanel.Controls.Add(_btnPillArchived);
-            pillsPanel.Controls.Add(btnCheckAll);
-            pillsPanel.Controls.Add(btnUncheckAll);
-            rootLayout.Controls.Add(pillsPanel, 0, 1);
-
-            // 3. Projects ListView Table
-            _lvProjects = new ListView
+            _btnCheckAll = new GlassButton
             {
+                Name = "btnCheckAllVisible",
+                Text = "Check All",
+                Variant = ButtonVariant.Ghost,
+                Size = new Size(Dpi(78), Dpi(26)),
+                Font = GlassTheme.CreateUiFont(8.5f),
+                Margin = new Padding(0, 0, Dpi(2), 0)
+            };
+            _btnCheckAll.Click += (_, _) => SetAllVisibleChecked(true);
+
+            _btnClearChecks = new GlassButton
+            {
+                Name = "btnClearVisible",
+                Text = "Clear",
+                Variant = ButtonVariant.Ghost,
+                Size = new Size(Dpi(58), Dpi(26)),
+                Font = GlassTheme.CreateUiFont(8.5f),
+                Margin = Padding.Empty
+            };
+            _btnClearChecks.Click += (_, _) => SetAllVisibleChecked(false);
+
+            batchPanel.Controls.AddRange(new Control[] { _lblBatchSummary, _btnCheckAll, _btnClearChecks });
+            filterBand.Controls.Add(batchPanel);
+            filterBand.Controls.Add(pillsPanel);
+            rootLayout.Controls.Add(filterBand, 0, 2);
+
+            // 3. Dark Owner-Drawn 5-Column Projects Table
+            _lvProjects = new GlassListView
+            {
+                Name = "lvProjects",
+                AccessibleName = "Projects Table",
                 Dock = DockStyle.Fill,
                 View = View.Details,
-                FullRowSelect = true,
-                GridLines = true,
                 MultiSelect = true,
                 CheckBoxes = true,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point)
+                Margin = new Padding(0, Dpi(4), 0, Dpi(4))
             };
-            EnableDoubleBuffer(_lvProjects);
 
-            _lvProjects.Columns.Add("Status", Dpi(130), HorizontalAlignment.Left);
-            _lvProjects.Columns.Add("Project Name ▲", Dpi(170), HorizontalAlignment.Left);
-            _lvProjects.Columns.Add("Profiles", Dpi(145), HorizontalAlignment.Left);
-            _lvProjects.Columns.Add("Workspace Folder", Dpi(340), HorizontalAlignment.Left);
-            _lvProjects.Columns.Add("ID", Dpi(82), HorizontalAlignment.Left);
+            _lvProjects.Columns.Add("Status", Dpi(138), HorizontalAlignment.Left);
+            _lvProjects.Columns.Add("Project Name", Dpi(190), HorizontalAlignment.Left);
+            _lvProjects.Columns.Add("Profiles", Dpi(148), HorizontalAlignment.Left);
+            _lvProjects.Columns.Add("Workspace Folder", Dpi(330), HorizontalAlignment.Left);
+            _lvProjects.Columns.Add("ID", Dpi(92), HorizontalAlignment.Right);
 
+            GlassTheme.ApplyDarkListView(_lvProjects, new GlassTheme.DarkListViewOptions
+            {
+                RowHeight = 30,
+                GetHoveredItem = () => _lvProjects.HoveredItem,
+                ColumnAlignment = col => col == 4 ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                ColumnPathEllipsis = col => col == 3,
+                SortIndicator = col => col == _sortColumn ? (_sortOrder == SortOrder.Descending ? "▼" : "▲") : null,
+                SubItemPill = (item, col) =>
+                {
+                    if (col != 0 || item.Tag is not DisplayRow row) return null;
+                    if (row.Project.IsArchived) return (GlassTheme.TextLo, GlassTheme.Control, GlassTheme.Border, GlassTheme.TextMid);
+                    if (row.StatusColor == GlassTheme.Live) return (GlassTheme.Live, GlassTheme.LiveBg, GlassTheme.LiveBorder, GlassTheme.Live);
+                    if (row.StatusColor == GlassTheme.Info) return (GlassTheme.Info, GlassTheme.InfoBg, GlassTheme.InfoBorder, GlassTheme.Info);
+                    if (row.StatusColor == GlassTheme.Warn) return (GlassTheme.Warn, GlassTheme.WarnBg, GlassTheme.WarnBorder, GlassTheme.WarnAlertFg);
+                    return (GlassTheme.TextLo, GlassTheme.Control, GlassTheme.Border, GlassTheme.TextMid);
+                },
+                SubItemStyle = (item, col) =>
+                {
+                    if (item.Tag is not DisplayRow row)
+                        return (false, Color.Empty, GlassTheme.TextHi, false);
+
+                    return col switch
+                    {
+                        0 => (true, row.StatusColor, row.StatusColor, false),
+                        1 => (false, Color.Empty, row.Project.IsArchived ? GlassTheme.TextLo : GlassTheme.TextHi, false),
+                        2 => (false, Color.Empty, row.IsUnsynced ? GlassTheme.WarnAlertFg : GlassTheme.TextMid, true),
+                        3 => (false, Color.Empty, row.FolderMissing ? GlassTheme.Warn : GlassTheme.TextMid, true),
+                        4 => (false, Color.Empty, GlassTheme.TextLo, true),
+                        _ => (false, Color.Empty, GlassTheme.TextHi, false)
+                    };
+                }
+            });
+
+            _lvProjects.HandleCreated += (_, _) =>
+            {
+                if (_lvProjects.Items.Count > 0)
+                {
+                    _isRealizingHandle = true;
+                    if (IsHandleCreated)
+                        BeginInvoke((Action)(() => _isRealizingHandle = false));
+                    else
+                        _isRealizingHandle = false;
+                }
+            };
             _lvProjects.SelectedIndexChanged += OnSelectedProjectChanged;
             _lvProjects.ItemChecked += OnItemChecked;
             _lvProjects.DoubleClick += (s, e) => OnOpenFolderClick(s, e);
             _lvProjects.ColumnClick += OnColumnClick;
-            _lvProjects.Resize += (s, e) => AdjustColumnWidths();
-            _lvProjects.SizeChanged += (s, e) => AdjustColumnWidths();
-            _lvProjects.ColumnWidthChanged += (s, e) =>
+            _lvProjects.Resize += (_, _) => AdjustColumnWidths();
+            _lvProjects.SizeChanged += (_, _) => AdjustColumnWidths();
+            _lvProjects.ColumnWidthChanged += (_, e) =>
             {
                 if (e.ColumnIndex != 3) AdjustColumnWidths();
             };
-            Shown += (s, e) => { AdjustColumnWidths(); AdjustSearchBoxWidth(); };
-            Resize += (s, e) => AdjustSearchBoxWidth();
+            Shown += (_, _) => { AdjustColumnWidths(); AdjustSearchBoxWidth(); };
+            Resize += (_, _) => AdjustSearchBoxWidth();
 
-            // Context Menu
-            _contextMenu = new ContextMenuStrip();
-            var mnuShare = new ToolStripMenuItem("● Share in Selected Profile", null, (s, e) => SetSelectedProjectsExclusion(false));
-            var mnuExclude = new ToolStripMenuItem("○ Exclude from Selected Profile", null, (s, e) => SetSelectedProjectsExclusion(true));
-            var mnuShareAll = new ToolStripMenuItem("⚡ Share Across ALL Profiles && Sync", null, (s, e) => ApplyGlobalScopeForSelected(keepOnlyHere: false));
-            var mnuKeepHereOnly = new ToolStripMenuItem("★ Keep ONLY in Selected Profile", null, (s, e) => ApplyGlobalScopeForSelected(keepOnlyHere: true));
-            var mnuArchive = new ToolStripMenuItem("Archive Globally (Hide from All)", null, (s, e) => OnArchiveRestoreClick(s, e));
-            var mnuCheckAll = new ToolStripMenuItem("☑ Check All Visible", null, (s, e) => SetAllVisibleChecked(true));
-            var mnuClearChecks = new ToolStripMenuItem("☐ Uncheck All", null, (s, e) => SetAllVisibleChecked(false));
-            var mnuOpen = new ToolStripMenuItem("Open Workspace Folder", null, (s, e) => OnOpenFolderClick(s, e));
+            // Context Menu (Dark Glass)
+            _contextMenu = new ContextMenuStrip
+            {
+                Renderer = new GlassMenuRenderer(),
+                ShowImageMargin = false,
+                Font = GlassTheme.CreateUiFont(9f)
+            };
+            var mnuShare = new ToolStripMenuItem("Share in Selected Profile", null, (_, _) => SetSelectedProjectsExclusion(false));
+            var mnuExclude = new ToolStripMenuItem("Exclude from Selected Profile", null, (_, _) => SetSelectedProjectsExclusion(true));
+            var mnuShareAll = new ToolStripMenuItem("Share Across ALL Profiles && Sync", null, (_, _) => ApplyGlobalScopeForSelected(keepOnlyHere: false));
+            var mnuKeepHereOnly = new ToolStripMenuItem("Keep ONLY in Selected Profile", null, (_, _) => ApplyGlobalScopeForSelected(keepOnlyHere: true));
+            var mnuArchive = new ToolStripMenuItem("Archive Globally", null, OnArchiveRestoreClick);
+            var mnuCheckAll = new ToolStripMenuItem("Check All Visible", null, (_, _) => SetAllVisibleChecked(true));
+            var mnuClearChecks = new ToolStripMenuItem("Uncheck All", null, (_, _) => SetAllVisibleChecked(false));
+            var mnuOpen = new ToolStripMenuItem("Open Workspace Folder", null, OnOpenFolderClick);
 
             _contextMenu.Items.AddRange(new ToolStripItem[]
             {
@@ -397,7 +591,7 @@ namespace AgVerse
                 mnuOpen
             });
 
-            _contextMenu.Opening += (s, e) =>
+            _contextMenu.Opening += (_, _) =>
             {
                 var targets = GetTargetProjects();
                 bool hasTargets = targets.Count > 0;
@@ -408,10 +602,10 @@ namespace AgVerse
                 mnuExclude.Enabled = hasActive;
                 mnuShareAll.Enabled = hasActive;
                 mnuKeepHereOnly.Enabled = hasActive;
-                mnuKeepHereOnly.Text = $"★ Keep ONLY in '{_currentProfileName}' (Exclude Others)";
+                mnuKeepHereOnly.Text = $"Keep ONLY in '{_currentProfileName}' (Exclude Others)";
 
                 mnuArchive.Enabled = hasTargets;
-                mnuArchive.Text = onlyArchived ? "↻ Restore from Archive" : "Archive Globally";
+                mnuArchive.Text = onlyArchived ? "Restore from Archive" : "Archive Globally";
 
                 mnuOpen.Enabled = targets.Count == 1 &&
                                   !string.IsNullOrEmpty(targets[0].FolderPath) &&
@@ -419,14 +613,58 @@ namespace AgVerse
             };
             _lvProjects.ContextMenuStrip = _contextMenu;
 
-            rootLayout.Controls.Add(_lvProjects, 0, 2);
+            rootLayout.Controls.Add(_lvProjects, 0, 3);
 
-            // 4. Action Toolbar
+            // 4. Hint Strip
+            var hintStrip = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Height = Dpi(30),
+                Padding = new Padding(0, Dpi(6), 0, Dpi(4)),
+                Margin = Padding.Empty
+            };
+            hintStrip.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, 0, hintStrip.Width, 0);
+            };
+            _lblCountFoot = new Label
+            {
+                Name = "lblPmCountFoot",
+                Text = "All = 0 active + 0 archived",
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                UseMnemonic = false,
+                Padding = new Padding(Dpi(14), 0, 0, 0),
+                Font = GlassTheme.TypeScale.MonoSmall,
+                ForeColor = GlassTheme.TextMid,
+                TextAlign = ContentAlignment.MiddleRight
+            };
+            var lblHint = new Label
+            {
+                Text = "Checked boxes override row selection and persist across filters. Right-click a row for Share Across All or Keep Only Here.",
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                Font = GlassTheme.CreateUiFont(8.25f),
+                ForeColor = GlassTheme.TextLo,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            hintStrip.Controls.Add(lblHint);
+            hintStrip.Controls.Add(_lblCountFoot);
+            rootLayout.Controls.Add(hintStrip, 0, 4);
+
+            // 5. Footer Action Bar
             var actionPanel = new Panel
             {
                 Dock = DockStyle.Fill,
-                Height = Dpi(36),
-                Margin = new Padding(0, Dpi(6), 0, 0)
+                Height = Dpi(44),
+                Padding = new Padding(0, Dpi(10), 0, 0),
+                Margin = Padding.Empty
+            };
+            actionPanel.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, 0, actionPanel.Width, 0);
             };
 
             var leftActions = new FlowLayoutPanel
@@ -439,37 +677,40 @@ namespace AgVerse
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
-            _btnToggle = new Button
+            _btnToggle = new GlassButton
             {
-                Text = "○ Exclude from Profile",
-                Height = Dpi(30),
-                AutoSize = true,
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(0, 0, Dpi(8), 0),
-                Enabled = false
+                Name = "btnToggleExclude",
+                Text = Localization.T("pm_btn_exclude"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(168), Dpi(31)),
+                Enabled = false,
+                Margin = new Padding(0, 0, Dpi(6), 0)
             };
+            _btnToggle.Width = MeasureGlassButtonWidth(_btnToggle, Dpi(148));
             _btnToggle.Click += OnToggleExcludeClick;
 
-            _btnArchiveRestore = new Button
+            _btnArchiveRestore = new GlassButton
             {
-                Text = "Archive Globally",
-                Height = Dpi(30),
-                AutoSize = true,
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(0, 0, Dpi(8), 0),
-                Enabled = false
+                Name = "btnArchiveRestore",
+                Text = Localization.T("btn_archive"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(152), Dpi(31)),
+                Enabled = false,
+                Margin = new Padding(0, 0, Dpi(6), 0)
             };
+            _btnArchiveRestore.Width = MeasureGlassButtonWidth(_btnArchiveRestore, Dpi(136));
             _btnArchiveRestore.Click += OnArchiveRestoreClick;
 
-            _btnOpenFolder = new Button
+            _btnOpenFolder = new GlassButton
             {
-                Text = "Open Folder",
-                Height = Dpi(30),
-                AutoSize = true,
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(0, 0, Dpi(8), 0),
-                Enabled = false
+                Name = "btnOpenFolder",
+                Text = Localization.T("pm_btn_open_folder"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(112), Dpi(31)),
+                Enabled = false,
+                Margin = Padding.Empty
             };
+            _btnOpenFolder.Width = MeasureGlassButtonWidth(_btnOpenFolder, Dpi(104));
             _btnOpenFolder.Click += OnOpenFolderClick;
 
             leftActions.Controls.Add(_btnToggle);
@@ -486,62 +727,73 @@ namespace AgVerse
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
-            _btnSave = new Button
+            _btnSave = new GlassButton
             {
-                Text = "✓ Save && Sync All",
-                Height = Dpi(30),
-                AutoSize = true,
-                Padding = new Padding(Dpi(12), 0, Dpi(12), 0),
-                Margin = new Padding(0, 0, Dpi(8), 0),
-                BackColor = Color.FromArgb(225, 238, 255),
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+                Name = "btnSaveAndSync",
+                AccessibleName = "Save and Sync All",
+                Text = Localization.T("pm_btn_save_sync"),
+                Variant = ButtonVariant.Luminous,
+                Size = new Size(Dpi(140), Dpi(31)),
+                Font = GlassTheme.TypeScale.ButtonCta,
+                Margin = new Padding(0, 0, Dpi(8), 0)
             };
+            _btnSave.Width = MeasureGlassButtonWidth(_btnSave, Dpi(130));
             _btnSave.Click += OnSaveClick;
 
-            var btnClose = new Button
+            _btnClose = new GlassButton
             {
-                Text = "Close",
-                Width = Dpi(82),
-                Height = Dpi(30),
-                Margin = Padding.Empty,
-                DialogResult = DialogResult.Cancel
+                Name = "btnCloseProjects",
+                Text = Localization.T("btn_close"),
+                Variant = ButtonVariant.Secondary,
+                Size = new Size(Dpi(82), Dpi(31)),
+                DialogResult = DialogResult.Cancel,
+                Margin = Padding.Empty
             };
+            _btnClose.Width = MeasureGlassButtonWidth(_btnClose, Dpi(78));
 
             rightActions.Controls.Add(_btnSave);
-            rightActions.Controls.Add(btnClose);
+            rightActions.Controls.Add(_btnClose);
 
             actionPanel.Controls.Add(rightActions);
             actionPanel.Controls.Add(leftActions);
+            rootLayout.Controls.Add(actionPanel, 0, 5);
 
-            rootLayout.Controls.Add(actionPanel, 0, 3);
-
+            CancelButton = _btnClose;
             Controls.Add(rootLayout);
         }
 
-        private Button CreatePillButton(string text, FilterMode mode)
+        private GlassButton CreatePillButton(string text, FilterMode mode, Color? dotColor)
         {
-            var btn = new Button
+            var btn = new GlassButton
             {
+                Name = $"btnFilter{mode}",
                 Text = text,
-                AutoSize = true,
-                Height = Dpi(28),
-                Padding = new Padding(Dpi(8), 0, Dpi(8), 0),
-                Margin = new Padding(0, 0, Dpi(5), 0),
-                FlatStyle = FlatStyle.Standard,
-                BackColor = Color.FromArgb(245, 245, 245),
+                Variant = ButtonVariant.Pill,
+                DotColor = dotColor,
+                Height = Dpi(26),
+                Width = Dpi(96),
+                Font = GlassTheme.CreateUiFont(8.25f),
+                Margin = new Padding(0, 0, Dpi(6), 0),
                 Tag = mode
             };
-            btn.Click += (s, e) =>
+            btn.Click += (_, _) =>
             {
                 _currentFilter = mode;
-                UpdatePillStyles(0);
                 ApplyFilterAndRender();
             };
             return btn;
         }
 
+        private void ResizePillToFit(GlassButton btn)
+        {
+            var sz = TextRenderer.MeasureText(btn.Text, btn.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+            int extra = btn.DotColor.HasValue ? Dpi(32) : Dpi(22);
+            btn.Width = Math.Max(Dpi(72), sz.Width + extra);
+        }
+
         private void UpdatePillStyles(int unsyncedCount)
         {
+            _btnPillUnsynced.DotColor = unsyncedCount > 0 ? GlassTheme.Warn : GlassTheme.TextLo;
             UpdatePillStyle(_btnPillAll, FilterMode.All, highlightAlert: false);
             UpdatePillStyle(_btnPillShared, FilterMode.Shared, highlightAlert: false);
             UpdatePillStyle(_btnPillUnsynced, FilterMode.Unsynced, highlightAlert: unsyncedCount > 0);
@@ -549,26 +801,16 @@ namespace AgVerse
             UpdatePillStyle(_btnPillArchived, FilterMode.Archived, highlightAlert: false);
         }
 
-        private void UpdatePillStyle(Button btn, FilterMode mode, bool highlightAlert)
+        private void UpdatePillStyle(GlassButton btn, FilterMode mode, bool highlightAlert)
         {
             if (_currentFilter == mode)
-            {
-                btn.BackColor = Color.FromArgb(220, 235, 252);
-                btn.ForeColor = Color.FromArgb(9, 105, 218);
-                btn.Font = new Font(Font, FontStyle.Bold);
-            }
+                btn.Variant = ButtonVariant.PillActive;
             else if (highlightAlert)
-            {
-                btn.BackColor = Color.FromArgb(255, 244, 224);
-                btn.ForeColor = Color.FromArgb(180, 83, 9);
-                btn.Font = new Font(Font, FontStyle.Bold);
-            }
+                btn.Variant = ButtonVariant.PillAlert;
             else
-            {
-                btn.BackColor = Color.FromArgb(245, 245, 245);
-                btn.ForeColor = SystemColors.ControlText;
-                btn.Font = new Font(Font, FontStyle.Regular);
-            }
+                btn.Variant = ButtonVariant.Pill;
+
+            ResizePillToFit(btn);
         }
 
         private void OnProfileChanged(object? sender, EventArgs e)
@@ -632,7 +874,7 @@ namespace AgVerse
             {
                 var syncAsk = MessageBox.Show(
                     this,
-                    $"Projects reloaded from disk.\n\nDetected {unsyncedCount} unsynced project(s) across profiles (see the '⚡ Unsynced' tab & 'Profiles' column).\n\nWould you like to sync all profiles right now?",
+                    $"Projects reloaded from disk.\n\nDetected {unsyncedCount} unsynced project(s) across profiles (see the 'Unsynced' tab & 'Profiles' column).\n\nWould you like to sync all profiles right now?",
                     "Projects Refreshed - AgVerse",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Information);
@@ -762,7 +1004,7 @@ namespace AgVerse
         {
             if (p.IsArchived)
             {
-                return ("○ Archived", Color.Gray);
+                return ("Archived", GlassTheme.TextLo);
             }
 
             bool isExcl = targetExclusions.Contains(p.Id);
@@ -771,21 +1013,21 @@ namespace AgVerse
             if (isExcl)
             {
                 return presentHere
-                    ? ("○ Excl. (On Disk)", Color.FromArgb(190, 95, 0))
-                    : ("○ Excluded", Color.FromArgb(190, 95, 0));
+                    ? ("Excl. (On Disk)", GlassTheme.Warn)
+                    : ("Excluded", GlassTheme.Warn);
             }
 
             if (!presentHere)
             {
-                return ("○ Pending Sync", Color.FromArgb(9, 105, 218));
+                return ("Pending Sync", GlassTheme.Info);
             }
 
             if (isUnsyncedGlobally)
             {
-                return ("◐ Partial Sync", Color.FromArgb(9, 105, 218));
+                return ("Partial Sync", GlassTheme.Info);
             }
 
-            return ("● Shared", Color.FromArgb(34, 139, 34));
+            return ("Shared", GlassTheme.Live);
         }
 
         private void ApplyFilterAndRender()
@@ -800,29 +1042,28 @@ namespace AgVerse
 
             int onDiskInCurrent = _activeProjects.Values.Count(p =>
                 _projectPresenceMap.TryGetValue(p.Id, out var set) && set.Contains(_currentProfileName));
-            Text = $"Manage Projects - AgVerse  [{_currentProfileName}: {onDiskInCurrent} on disk]";
+            Text = Localization.T("pm_title_profile", _currentProfileName, onDiskInCurrent);
+            _lblWinSubtitle.Text = $"{_currentProfileName} · {onDiskInCurrent} on disk";
+            _lblCountFoot.Text = $"All = {totalActive} active + {totalArchived} archived";
 
             _btnPillAll.Text = $"All ({totalActive + totalArchived})";
-            _btnPillShared.Text = $"● Shared ({sharedCount})";
-            _btnPillUnsynced.Text = $"⚡ Unsynced ({unsyncedCount})";
-            _btnPillExcluded.Text = $"○ Excluded ({excludedCount})";
-            _btnPillArchived.Text = $"○ Archived ({totalArchived})";
+            _btnPillShared.Text = $"Shared ({sharedCount})";
+            _btnPillUnsynced.Text = $"Unsynced ({unsyncedCount})";
+            _btnPillExcluded.Text = $"Excluded ({excludedCount})";
+            _btnPillArchived.Text = $"Archived ({totalArchived})";
             UpdatePillStyles(unsyncedCount);
 
             if (unsyncedCount > 0)
             {
-                _btnSyncAll.Text = $"⚡ {Localization.T("btn_sync_all")} ({unsyncedCount})";
-                _btnSyncAll.BackColor = Color.FromArgb(220, 235, 252);
-                _btnSyncAll.ForeColor = Color.FromArgb(9, 105, 218);
-                _btnSyncAll.Font = new Font(Font, FontStyle.Bold);
+                _btnSyncAll.Text = $"{Localization.T("btn_sync_all")} ({unsyncedCount})";
+                _btnSyncAll.Variant = ButtonVariant.PillAlert;
             }
             else
             {
-                _btnSyncAll.Text = "⚡ " + Localization.T("btn_sync_all");
-                _btnSyncAll.BackColor = Color.FromArgb(245, 247, 250);
-                _btnSyncAll.ForeColor = SystemColors.ControlText;
-                _btnSyncAll.Font = new Font(Font, FontStyle.Regular);
+                _btnSyncAll.Text = Localization.T("btn_sync_all");
+                _btnSyncAll.Variant = ButtonVariant.Secondary;
             }
+            _btnSyncAll.Width = MeasureGlassButtonWidth(_btnSyncAll, Dpi(96));
 
             var rows = new List<DisplayRow>();
 
@@ -842,7 +1083,7 @@ namespace AgVerse
                 bool missingFolder = !string.IsNullOrEmpty(p.FolderPath) && !Directory.Exists(p.FolderPath);
                 string folderDisplay = string.IsNullOrEmpty(p.FolderPath)
                     ? "(Unknown path)"
-                    : (missingFolder ? "⚠ [Missing] " + p.FolderPath : p.FolderPath);
+                    : (missingFolder ? "[Missing] " + p.FolderPath : p.FolderPath);
 
                 rows.Add(new DisplayRow
                 {
@@ -864,13 +1105,13 @@ namespace AgVerse
                     bool missingFolder = !string.IsNullOrEmpty(p.FolderPath) && !Directory.Exists(p.FolderPath);
                     string folderDisplay = string.IsNullOrEmpty(p.FolderPath)
                         ? "(Unknown path)"
-                        : (missingFolder ? "⚠ [Missing] " + p.FolderPath : p.FolderPath);
+                        : (missingFolder ? "[Missing] " + p.FolderPath : p.FolderPath);
 
                     rows.Add(new DisplayRow
                     {
                         Project = p,
-                        StatusText = "○ Archived",
-                        StatusColor = Color.Gray,
+                        StatusText = "Archived",
+                        StatusColor = GlassTheme.TextLo,
                         PresenceText = "Archived (Global)",
                         FolderText = folderDisplay,
                         FolderMissing = missingFolder,
@@ -880,7 +1121,6 @@ namespace AgVerse
             }
 
             SortRows(rows);
-            UpdateColumnHeaders();
 
             _isPopulating = true;
             try
@@ -896,41 +1136,13 @@ namespace AgVerse
                     var item = new ListViewItem(row.StatusText)
                     {
                         UseItemStyleForSubItems = false,
-                        Tag = p,
+                        Tag = row,
                         Checked = _checkedProjectIds.Contains(p.Id)
                     };
-                    item.SubItems[0].ForeColor = row.StatusColor;
-                    item.SubItems[0].Font = new Font(_lvProjects.Font, FontStyle.Bold);
-
-                    var subName = item.SubItems.Add(p.Name);
-                    if (p.IsArchived)
-                    {
-                        subName.ForeColor = Color.DimGray;
-                    }
-                    else
-                    {
-                        subName.Font = new Font(_lvProjects.Font, FontStyle.Bold);
-                    }
-
-                    var subPresence = item.SubItems.Add(row.PresenceText);
-                    if (row.IsUnsynced)
-                    {
-                        subPresence.ForeColor = Color.FromArgb(9, 105, 218);
-                        subPresence.Font = new Font(_lvProjects.Font, FontStyle.Bold);
-                    }
-
-                    var subFolder = item.SubItems.Add(row.FolderText);
-                    if (row.FolderMissing)
-                    {
-                        subFolder.ForeColor = Color.FromArgb(180, 83, 9);
-                    }
-
+                    item.SubItems.Add(p.Name);
+                    item.SubItems.Add(row.PresenceText);
+                    item.SubItems.Add(row.FolderText);
                     item.SubItems.Add(p.Id.Length > 8 ? p.Id.Substring(0, 8) + "..." : p.Id);
-
-                    if (i % 2 == 1)
-                    {
-                        item.BackColor = Color.FromArgb(248, 250, 252);
-                    }
 
                     _lvProjects.Items.Add(item);
                 }
@@ -942,6 +1154,7 @@ namespace AgVerse
                 _isPopulating = false;
             }
 
+            _lvProjects.Invalidate();
             AdjustColumnWidths();
             UpdateActionButtons();
         }
@@ -982,24 +1195,13 @@ namespace AgVerse
             });
         }
 
-        private void UpdateColumnHeaders()
-        {
-            if (_lvProjects.Columns.Count < 5) return;
-            string[] baseTitles = { "Status", "Project Name", "Profiles", "Workspace Folder", "ID" };
-            string arrow = _sortOrder == SortOrder.Descending ? " ▼" : " ▲";
-            for (int i = 0; i < baseTitles.Length; i++)
-            {
-                _lvProjects.Columns[i].Text = i == _sortColumn ? baseTitles[i] + arrow : baseTitles[i];
-            }
-        }
-
         private void OnItemChecked(object? sender, ItemCheckedEventArgs e)
         {
-            if (_isPopulating) return;
-            if (e.Item?.Tag is ProjectInfo p)
+            if (_isPopulating || _isRealizingHandle || !_lvProjects.IsHandleCreated) return;
+            if (e.Item?.Tag is DisplayRow row)
             {
-                if (e.Item.Checked) _checkedProjectIds.Add(p.Id);
-                else _checkedProjectIds.Remove(p.Id);
+                if (e.Item.Checked) _checkedProjectIds.Add(row.Project.Id);
+                else _checkedProjectIds.Remove(row.Project.Id);
             }
             UpdateActionButtons();
         }
@@ -1013,10 +1215,10 @@ namespace AgVerse
                 foreach (ListViewItem item in _lvProjects.Items)
                 {
                     item.Checked = check;
-                    if (item.Tag is ProjectInfo p)
+                    if (item.Tag is DisplayRow row)
                     {
-                        if (check) _checkedProjectIds.Add(p.Id);
-                        else _checkedProjectIds.Remove(p.Id);
+                        if (check) _checkedProjectIds.Add(row.Project.Id);
+                        else _checkedProjectIds.Remove(row.Project.Id);
                     }
                 }
             }
@@ -1028,23 +1230,25 @@ namespace AgVerse
             UpdateActionButtons();
         }
 
-        private bool _isAdjustingColumns = false;
-
         private void AdjustColumnWidths()
         {
             if (_isAdjustingColumns || _lvProjects == null || _lvProjects.Columns.Count < 5) return;
             try
             {
                 _isAdjustingColumns = true;
-                int clientWidth = _lvProjects.ClientSize.Width;
-                int fixedWidth = _lvProjects.Columns[0].Width + _lvProjects.Columns[1].Width +
-                                 _lvProjects.Columns[2].Width + _lvProjects.Columns[4].Width;
-
-                int remaining = clientWidth - fixedWidth - 4;
-                if (remaining > 150)
-                {
-                    _lvProjects.Columns[3].Width = remaining;
-                }
+                int w = _lvProjects.ClientSize.Width;
+                if (w <= 100) return;
+                int usable = Math.Max(100, w);
+                int c0 = Math.Max(Dpi(130), (int)(usable * 0.16));
+                int c1 = Math.Max(Dpi(155), (int)(usable * 0.21));
+                int c2 = Math.Max(Dpi(118), (int)(usable * 0.14));
+                int c4 = Math.Max(Dpi(80), (int)(usable * 0.10));
+                int c3 = Math.Max(Dpi(140), usable - c0 - c1 - c2 - c4);
+                _lvProjects.Columns[0].Width = c0;
+                _lvProjects.Columns[1].Width = c1;
+                _lvProjects.Columns[2].Width = c2;
+                _lvProjects.Columns[3].Width = c3;
+                _lvProjects.Columns[4].Width = c4;
             }
             catch { }
             finally
@@ -1055,9 +1259,7 @@ namespace AgVerse
 
         private void AdjustSearchBoxWidth()
         {
-            if (_txtSearch == null) return;
-            int extra = Math.Max(0, (ClientSize.Width - Dpi(820)) / 4);
-            _txtSearch.Width = Math.Min(Dpi(210), Dpi(155) + extra);
+            // Managed automatically by topGrid column 1 (100% flex fill)
         }
 
         private bool MatchesSearch(ProjectInfo p, string extraText)
@@ -1091,7 +1293,7 @@ namespace AgVerse
             {
                 foreach (ListViewItem item in _lvProjects.SelectedItems)
                 {
-                    if (item.Tag is ProjectInfo p) list.Add(p);
+                    if (item.Tag is DisplayRow row) list.Add(row.Project);
                 }
             }
 
@@ -1104,22 +1306,51 @@ namespace AgVerse
             return list.Count > 0 ? list[0] : null;
         }
 
+        private void UpdateBatchSummaryLabel()
+        {
+            if (_lblBatchSummary == null) return;
+            if (_checkedProjectIds.Count > 0)
+            {
+                var visibleIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (ListViewItem item in _lvProjects.Items)
+                {
+                    if (item.Tag is DisplayRow row) visibleIds.Add(row.Project.Id);
+                }
+                int hidden = _checkedProjectIds.Count(id => !visibleIds.Contains(id));
+                _lblBatchSummary.Text = hidden > 0
+                    ? $"{_checkedProjectIds.Count} checked · {hidden} hidden"
+                    : $"{_checkedProjectIds.Count} checked";
+            }
+            else if (_lvProjects.SelectedItems.Count > 0)
+            {
+                _lblBatchSummary.Text = $"{_lvProjects.SelectedItems.Count} selected";
+            }
+            else
+            {
+                _lblBatchSummary.Text = "0 targeted";
+            }
+        }
+
         private void UpdateActionButtons()
         {
+            UpdateBatchSummaryLabel();
+
             var targets = GetTargetProjects();
             if (targets.Count == 0)
             {
                 _btnToggle.Enabled = false;
-                _btnToggle.Text = "○ Exclude from Profile";
-                _btnToggle.BackColor = SystemColors.Control;
+                _btnToggle.Text = Localization.T("pm_btn_exclude");
+                _btnToggle.Variant = ButtonVariant.Secondary;
                 _btnArchiveRestore.Enabled = false;
-                _btnArchiveRestore.Text = "Archive Globally";
-                _btnArchiveRestore.BackColor = SystemColors.Control;
+                _btnArchiveRestore.Text = Localization.T("btn_archive");
+                _btnArchiveRestore.Variant = ButtonVariant.Secondary;
                 _btnOpenFolder.Enabled = false;
                 return;
             }
 
-            _btnOpenFolder.Enabled = (targets.Count == 1) && !string.IsNullOrEmpty(targets[0].FolderPath) && Directory.Exists(targets[0].FolderPath);
+            _btnOpenFolder.Enabled = (targets.Count == 1) &&
+                                     !string.IsNullOrEmpty(targets[0].FolderPath) &&
+                                     Directory.Exists(targets[0].FolderPath);
 
             var exclusions = GetCurrentProfileExclusions();
             int activeCount = targets.Count(t => !t.IsArchived);
@@ -1135,34 +1366,28 @@ namespace AgVerse
                     var p = targets[0];
                     if (exclusions.Contains(p.Id))
                     {
-                        _btnToggle.Text = "● Share with Profile";
-                        _btnToggle.BackColor = Color.FromArgb(235, 245, 235);
+                        _btnToggle.Text = Localization.T("pm_btn_share");
+                        _btnToggle.Variant = ButtonVariant.Secondary;
                     }
                     else
                     {
-                        _btnToggle.Text = "○ Exclude from Profile";
-                        _btnToggle.BackColor = Color.FromArgb(255, 245, 230);
+                        _btnToggle.Text = Localization.T("pm_btn_exclude");
+                        _btnToggle.Variant = ButtonVariant.Secondary;
                     }
                 }
                 else
                 {
-                    if (sharedCount > 0)
-                    {
-                        _btnToggle.Text = $"○ Exclude Checked ({sharedCount})";
-                        _btnToggle.BackColor = Color.FromArgb(255, 245, 230);
-                    }
-                    else
-                    {
-                        _btnToggle.Text = $"● Share Checked ({excludedCount})";
-                        _btnToggle.BackColor = Color.FromArgb(235, 245, 235);
-                    }
+                    _btnToggle.Text = sharedCount > 0
+                        ? $"Exclude Checked ({sharedCount})"
+                        : $"Share Checked ({excludedCount})";
+                    _btnToggle.Variant = ButtonVariant.Secondary;
                 }
             }
             else
             {
                 _btnToggle.Enabled = false;
-                _btnToggle.Text = "○ Exclude from Profile";
-                _btnToggle.BackColor = SystemColors.Control;
+                _btnToggle.Text = Localization.T("pm_btn_exclude");
+                _btnToggle.Variant = ButtonVariant.Secondary;
             }
 
             if (targets.Count == 1)
@@ -1171,36 +1396,29 @@ namespace AgVerse
                 _btnArchiveRestore.Enabled = true;
                 if (p.IsArchived)
                 {
-                    _btnArchiveRestore.Text = "↻ Restore from Archive";
-                    _btnArchiveRestore.BackColor = Color.FromArgb(235, 245, 235);
+                    _btnArchiveRestore.Text = "Restore from Archive";
+                    _btnArchiveRestore.Variant = ButtonVariant.Secondary;
                 }
                 else
                 {
-                    _btnArchiveRestore.Text = "Archive Globally";
-                    _btnArchiveRestore.BackColor = Color.FromArgb(250, 240, 235);
+                    _btnArchiveRestore.Text = Localization.T("btn_archive");
+                    _btnArchiveRestore.Variant = ButtonVariant.Secondary;
                 }
             }
             else
             {
+                _btnArchiveRestore.Enabled = true;
                 if (activeCount > 0 && archivedCount == 0)
-                {
-                    _btnArchiveRestore.Enabled = true;
                     _btnArchiveRestore.Text = $"Archive Checked ({activeCount})";
-                    _btnArchiveRestore.BackColor = Color.FromArgb(250, 240, 235);
-                }
                 else if (archivedCount > 0 && activeCount == 0)
-                {
-                    _btnArchiveRestore.Enabled = true;
-                    _btnArchiveRestore.Text = $"↻ Restore Checked ({archivedCount})";
-                    _btnArchiveRestore.BackColor = Color.FromArgb(235, 245, 235);
-                }
+                    _btnArchiveRestore.Text = $"Restore Checked ({archivedCount})";
                 else
-                {
-                    _btnArchiveRestore.Enabled = true;
                     _btnArchiveRestore.Text = $"Archive/Restore ({targets.Count})";
-                    _btnArchiveRestore.BackColor = Color.FromArgb(245, 245, 245);
-                }
+                _btnArchiveRestore.Variant = ButtonVariant.Secondary;
             }
+
+            _btnToggle.Width = MeasureGlassButtonWidth(_btnToggle, Dpi(148));
+            _btnArchiveRestore.Width = MeasureGlassButtonWidth(_btnArchiveRestore, Dpi(136));
         }
 
         private void OnToggleExcludeClick(object? sender, EventArgs e)
@@ -1422,20 +1640,6 @@ namespace AgVerse
                 AntigravityCore.SyncAllProfiles();
                 DialogResult = DialogResult.OK;
             }
-        }
-
-        private static void EnableDoubleBuffer(ListView listView)
-        {
-            try
-            {
-                typeof(Control).InvokeMember(
-                    "DoubleBuffered",
-                    BindingFlags.SetProperty | BindingFlags.Instance | BindingFlags.NonPublic,
-                    null,
-                    listView,
-                    new object[] { true });
-            }
-            catch { }
         }
     }
 }

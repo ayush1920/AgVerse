@@ -16,12 +16,99 @@ namespace AgVerse
     public static class AntigravityCore
     {
         public static string RealUserHome { get; } = GetRealUserHome();
-        public static string MasterProjectsDir { get; } = Path.Combine(RealUserHome, ".gemini", "config", "projects");
-        public static string MasterAntigravityDir { get; } = Path.Combine(RealUserHome, ".gemini", "antigravity");
         public static string BaseDir { get; } = DetermineBaseDir();
-        public static string ConfigFile { get; } = Path.Combine(BaseDir, "config.json");
-        public static string ProfilesDir { get; private set; } = DetermineProfilesDir();
-        public static string ArchivedProjectsDir { get; } = DetermineArchivedProjectsDir();
+
+        private static string? _testConfigDir;
+        private static string? _testProfilesDir;
+        private static string? _testMasterProjectsDir;
+        private static string? _testArchivedProjectsDir;
+        private static string? _testMasterAntigravityDir;
+
+        internal static bool IsTestingMode =>
+            _testConfigDir != null ||
+            _testProfilesDir != null ||
+            _testMasterProjectsDir != null ||
+            _testArchivedProjectsDir != null ||
+            _testMasterAntigravityDir != null;
+
+        private static readonly string _prodMasterProjectsDir = Path.Combine(RealUserHome, ".gemini", "config", "projects");
+        private static readonly string _prodMasterAntigravityDir = Path.Combine(RealUserHome, ".gemini", "antigravity");
+        private static readonly string _prodConfigFile = Path.Combine(BaseDir, "config.json");
+        private static readonly Lazy<string> _prodArchivedProjectsDir = new(DetermineArchivedProjectsDir);
+        private static readonly Lazy<string> _prodProfilesDir = new(DetermineProfilesDir);
+        private static string? _prodProfilesDirOverride;
+
+        public static string MasterProjectsDir =>
+            _testMasterProjectsDir ?? (_testConfigDir != null ? Path.Combine(_testConfigDir, "master_projects") : _prodMasterProjectsDir);
+        public static string MasterAntigravityDir =>
+            _testMasterAntigravityDir ?? (_testConfigDir != null ? Path.Combine(_testConfigDir, "master_antigravity") : _prodMasterAntigravityDir);
+        public static string ConfigFile => _testConfigDir != null ? Path.Combine(_testConfigDir, "config.json") : _prodConfigFile;
+        public static string ProfilesDir
+        {
+            get => _testProfilesDir ?? _prodProfilesDirOverride ?? _prodProfilesDir.Value;
+            private set
+            {
+                if (_testProfilesDir != null)
+                {
+                    _testProfilesDir = value;
+                }
+                else
+                {
+                    _prodProfilesDirOverride = value;
+                }
+            }
+        }
+        public static string ArchivedProjectsDir =>
+            _testArchivedProjectsDir ?? (_testConfigDir != null ? Path.Combine(_testConfigDir, "archived_projects") : _prodArchivedProjectsDir.Value);
+
+        internal static void ConfigurePathsForTesting(
+            string? configDir,
+            string? profilesDir,
+            string? masterProjectsDir = null,
+            string? archivedProjectsDir = null,
+            string? masterAntigravityDir = null)
+        {
+            _testConfigDir = configDir;
+            _testProfilesDir = profilesDir;
+            _testMasterProjectsDir = masterProjectsDir;
+            _testArchivedProjectsDir = archivedProjectsDir;
+            _testMasterAntigravityDir = masterAntigravityDir;
+        }
+
+        private static IEnumerable<string> GetConfigFiles()
+        {
+            if (_testConfigDir != null)
+            {
+                return new[] { Path.Combine(_testConfigDir, "config.json") };
+            }
+
+            var files = new List<string> { ConfigFile };
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrEmpty(localApp))
+                {
+                    files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
+                    files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
+                }
+            }
+            catch { }
+            return files.Distinct(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static string? GetMasterConfigPath()
+        {
+            if (_testMasterProjectsDir != null)
+            {
+                string? cfgDir = Path.GetDirectoryName(_testMasterProjectsDir);
+                return string.IsNullOrEmpty(cfgDir) ? null : Path.Combine(cfgDir, "config.json");
+            }
+            if (IsTestingMode)
+            {
+                return null;
+            }
+            return Path.Combine(RealUserHome, ".gemini", "config", "config.json");
+        }
 
         private static string DetermineArchivedProjectsDir()
         {
@@ -182,16 +269,7 @@ namespace AgVerse
 
         public static void SaveConfigProperty(string key, JsonNode? value)
         {
-            var files = new List<string> { ConfigFile };
-            try
-            {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
-                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
-            }
-            catch { }
-
-            foreach (string file in files.Distinct())
+            foreach (string file in GetConfigFiles())
             {
                 try
                 {
@@ -230,16 +308,7 @@ namespace AgVerse
 
         public static bool GetVerboseModeConfig()
         {
-            var files = new List<string> { ConfigFile };
-            try
-            {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
-                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
-            }
-            catch { }
-
-            foreach (string file in files.Distinct())
+            foreach (string file in GetConfigFiles())
             {
                 try
                 {
@@ -258,8 +327,8 @@ namespace AgVerse
             // Fallback: check master .gemini/config/config.json
             try
             {
-                string masterCfg = Path.Combine(RealUserHome, ".gemini", "config", "config.json");
-                if (File.Exists(masterCfg))
+                string? masterCfg = GetMasterConfigPath();
+                if (!string.IsNullOrEmpty(masterCfg) && File.Exists(masterCfg))
                 {
                     using var doc = JsonDocument.Parse(File.ReadAllText(masterCfg));
                     if (doc.RootElement.TryGetProperty("userSettings", out var us) &&
@@ -324,8 +393,8 @@ namespace AgVerse
             // Also synchronize master .gemini if present
             try
             {
-                string masterCfg = Path.Combine(RealUserHome, ".gemini", "config", "config.json");
-                if (File.Exists(masterCfg))
+                string? masterCfg = GetMasterConfigPath();
+                if (!string.IsNullOrEmpty(masterCfg) && File.Exists(masterCfg))
                 {
                     string raw = File.ReadAllText(masterCfg);
                     var root = JsonNode.Parse(raw)?.AsObject() ?? new JsonObject();
@@ -340,7 +409,8 @@ namespace AgVerse
             catch { }
         }
 
-        public static string AntigravityExePath { get; } = FindAntigravityExe();
+        private static readonly Lazy<string> _antigravityExePath = new(FindAntigravityExe);
+        public static string AntigravityExePath => _antigravityExePath.Value;
 
         private static string FindAntigravityExe()
         {
@@ -885,18 +955,19 @@ namespace AgVerse
 
         public static string GetConversationWidthConfig()
         {
-            try
+            foreach (string cfg in GetConfigFiles())
             {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                string cfg = Path.Combine(localApp, "AntigravityQuota", "agverse_config.json");
-                if (File.Exists(cfg))
+                try
                 {
-                    var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cfg)) as System.Text.Json.Nodes.JsonObject;
-                    string? val = node?["conversation_width"]?.ToString();
-                    if (!string.IsNullOrEmpty(val)) return val;
+                    if (File.Exists(cfg))
+                    {
+                        var node = JsonNode.Parse(File.ReadAllText(cfg)) as JsonObject;
+                        string? val = node?["conversation_width"]?.ToString();
+                        if (!string.IsNullOrEmpty(val)) return val;
+                    }
                 }
+                catch { }
             }
-            catch { }
             return "CONVERSATION_WIDTH_WIDE";
         }
 
@@ -908,20 +979,21 @@ namespace AgVerse
 
         public static bool GetContextQuotaIndicatorConfig()
         {
-            try
+            foreach (string cfg in GetConfigFiles())
             {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                string cfg = Path.Combine(localApp, "AntigravityQuota", "agverse_config.json");
-                if (File.Exists(cfg))
+                try
                 {
-                    var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cfg)) as System.Text.Json.Nodes.JsonObject;
-                    if (node?["context_quota_indicator"] != null)
+                    if (File.Exists(cfg))
                     {
-                        return node["context_quota_indicator"]!.GetValue<bool>();
+                        var node = JsonNode.Parse(File.ReadAllText(cfg)) as JsonObject;
+                        if (node?["context_quota_indicator"] != null)
+                        {
+                            return node["context_quota_indicator"]!.GetValue<bool>();
+                        }
                     }
                 }
+                catch { }
             }
-            catch { }
             return true;
         }
 
@@ -938,16 +1010,7 @@ namespace AgVerse
 
         public static string GetPermissionPresetConfig()
         {
-            var files = new List<string> { ConfigFile };
-            try
-            {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
-                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
-            }
-            catch { }
-
-            foreach (string file in files.Distinct())
+            foreach (string file in GetConfigFiles())
             {
                 try
                 {
@@ -1064,8 +1127,8 @@ namespace AgVerse
 
             try
             {
-                string masterCfg = Path.Combine(RealUserHome, ".gemini", "config", "config.json");
-                if (File.Exists(masterCfg))
+                string? masterCfg = GetMasterConfigPath();
+                if (!string.IsNullOrEmpty(masterCfg) && File.Exists(masterCfg))
                 {
                     ApplyPermissionPresetToConfigFile(masterCfg, preset);
                 }
@@ -1163,16 +1226,7 @@ namespace AgVerse
 
         private static string ReadConfigString(string key)
         {
-            var files = new List<string> { ConfigFile };
-            try
-            {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
-                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
-            }
-            catch { }
-
-            foreach (string file in files.Distinct())
+            foreach (string file in GetConfigFiles())
             {
                 try
                 {
@@ -1190,16 +1244,7 @@ namespace AgVerse
 
         private static bool ReadConfigBool(string key, bool fallback)
         {
-            var files = new List<string> { ConfigFile };
-            try
-            {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                files.Add(Path.Combine(localApp, "AntigravityQuota", "agverse_config.json"));
-                files.Add(Path.Combine(localApp, "AgVerse", "config.json"));
-            }
-            catch { }
-
-            foreach (string file in files.Distinct())
+            foreach (string file in GetConfigFiles())
             {
                 try
                 {
@@ -1214,6 +1259,163 @@ namespace AgVerse
                 catch { }
             }
             return fallback;
+        }
+
+        // --- Profile Playlist Priority Ordering & Sort Mode ---
+        public static List<string> GetProfilePriorityOrder()
+        {
+            foreach (string file in GetConfigFiles())
+            {
+                try
+                {
+                    if (File.Exists(file))
+                    {
+                        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                        if (doc.RootElement.TryGetProperty("profile_priority_order", out var arr) &&
+                            arr.ValueKind == JsonValueKind.Array)
+                        {
+                            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            var result = new List<string>();
+                            foreach (var el in arr.EnumerateArray())
+                            {
+                                string? s = el.GetString()?.Trim();
+                                if (!string.IsNullOrEmpty(s) && seen.Add(s))
+                                {
+                                    result.Add(s);
+                                }
+                            }
+                            return result;
+                        }
+                    }
+                }
+                catch { }
+            }
+            return new List<string>();
+        }
+
+        public static void SaveProfilePriorityOrder(IEnumerable<string> orderedNames)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var arr = new JsonArray();
+            if (orderedNames != null)
+            {
+                foreach (string name in orderedNames)
+                {
+                    string trimmed = (name ?? "").Trim();
+                    if (!string.IsNullOrEmpty(trimmed) && seen.Add(trimmed))
+                    {
+                        arr.Add(JsonValue.Create(trimmed));
+                    }
+                }
+            }
+            SaveConfigProperty("profile_priority_order", arr);
+        }
+
+        public static string GetProfileSortMode()
+        {
+            string val = ReadConfigString("profile_sort_mode");
+            return string.Equals(val, "alpha", StringComparison.OrdinalIgnoreCase) ? "alpha" : "priority";
+        }
+
+        public static void SetProfileSortMode(string mode)
+        {
+            string normalized = string.Equals(mode, "alpha", StringComparison.OrdinalIgnoreCase) ? "alpha" : "priority";
+            SaveConfigProperty("profile_sort_mode", JsonValue.Create(normalized));
+        }
+
+        public static string GetThemeMode()
+        {
+            string val = ReadConfigString("theme_mode");
+            return string.Equals(val, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
+        }
+
+        public static void SetThemeMode(string mode)
+        {
+            string normalized = string.Equals(mode, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
+            SaveConfigProperty("theme_mode", JsonValue.Create(normalized));
+        }
+
+        public static List<ProfileInfo> OrderProfiles(
+            IEnumerable<ProfileInfo> profiles,
+            IReadOnlyList<string> priorityOrder,
+            string sortMode)
+        {
+            var list = profiles?.ToList() ?? new List<ProfileInfo>();
+            if (string.Equals(sortMode, "alpha", StringComparison.OrdinalIgnoreCase))
+            {
+                return list.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+
+            var byName = new Dictionary<string, ProfileInfo>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in list)
+            {
+                byName.TryAdd(p.Name, p);
+            }
+
+            var ordered = new List<ProfileInfo>(list.Count);
+            var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (priorityOrder != null)
+            {
+                foreach (string rawName in priorityOrder)
+                {
+                    string key = (rawName ?? "").Trim();
+                    if (string.IsNullOrEmpty(key) || !added.Add(key)) continue;
+                    if (byName.TryGetValue(key, out var match))
+                    {
+                        ordered.Add(match);
+                    }
+                }
+            }
+
+            var remaining = list
+                .Where(p => !added.Contains(p.Name))
+                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase);
+
+            ordered.AddRange(remaining);
+            return ordered;
+        }
+
+        public static List<ProfileInfo> GetOrderedProfiles(bool syncVault = true)
+        {
+            var profiles = GetProfiles(syncVault);
+            return OrderProfiles(profiles, GetProfilePriorityOrder(), GetProfileSortMode());
+        }
+
+        public static List<string> MoveProfileInPriority(
+            IReadOnlyList<string> currentOrder,
+            string profileName,
+            int delta)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = new List<string>();
+            if (currentOrder != null)
+            {
+                foreach (string item in currentOrder)
+                {
+                    string trimmed = (item ?? "").Trim();
+                    if (!string.IsNullOrEmpty(trimmed) && seen.Add(trimmed))
+                    {
+                        list.Add(trimmed);
+                    }
+                }
+            }
+
+            if (delta == 0 || string.IsNullOrWhiteSpace(profileName) || list.Count <= 1)
+                return list;
+
+            int idx = list.FindIndex(x => string.Equals(x, profileName, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0)
+                return list;
+
+            int targetIdx = Math.Clamp(idx + delta, 0, list.Count - 1);
+            if (targetIdx == idx)
+                return list;
+
+            string moved = list[idx];
+            list.RemoveAt(idx);
+            list.Insert(targetIdx, moved);
+            return list;
         }
 
         public static RemoteControlProfileSettings GetRemoteControlSettings(string profilePath)
@@ -1438,6 +1640,17 @@ namespace AgVerse
                 throw new InvalidOperationException("Profile already exists");
             }
 
+            var existingOrder = GetProfilePriorityOrder();
+            if (existingOrder.Count == 0 && Directory.Exists(ProfilesDir))
+            {
+                existingOrder = Directory.GetDirectories(ProfilesDir)
+                    .Select(Path.GetFileName)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Select(n => n!)
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+
             Directory.CreateDirectory(Path.Combine(profilePath, "data"));
             Directory.CreateDirectory(Path.Combine(profilePath, "home", ".gemini", "config", "projects"));
 
@@ -1449,6 +1662,12 @@ namespace AgVerse
             {
                 SetVerboseMode(profilePath, true);
             }
+
+            if (!existingOrder.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                existingOrder.Add(name);
+                SaveProfilePriorityOrder(existingOrder);
+            }
         }
 
         public static void DeleteProfile(string name)
@@ -1458,6 +1677,12 @@ namespace AgVerse
             if (Directory.Exists(profilePath))
             {
                 SafeDeleteDirectory(profilePath);
+            }
+
+            var order = GetProfilePriorityOrder();
+            if (order.RemoveAll(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) > 0)
+            {
+                SaveProfilePriorityOrder(order);
             }
         }
 
@@ -1592,6 +1817,26 @@ namespace AgVerse
             try
             {
                 VaultBridge.RenameAccountLabel(oldName, newName, newPath);
+            }
+            catch { }
+
+            // 4. Preserve priority rank in profile_priority_order
+            try
+            {
+                var order = GetProfilePriorityOrder();
+                bool changed = false;
+                for (int i = 0; i < order.Count; i++)
+                {
+                    if (string.Equals(order[i], oldName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        order[i] = newName;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                {
+                    SaveProfilePriorityOrder(order);
+                }
             }
             catch { }
         }

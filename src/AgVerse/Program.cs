@@ -64,6 +64,7 @@ namespace AgVerse
             try
             {
                 ApplicationConfiguration.Initialize();
+                GlassTheme.SetMode(AntigravityCore.GetThemeMode() == "light" ? ThemeMode.Light : ThemeMode.Dark);
                 Application.Run(new MainForm());
             }
             catch (Exception ex)

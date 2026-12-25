@@ -18,7 +18,7 @@
 AgVerse allows you to run multiple concurrent instances of Antigravity, each logged into an independent Google account, without session conflicts, credential overwrites, or forced logouts. It keeps your **projects and conversations shared** across profiles, lets you manage **multiple concurrent Remote Control connections** from a single PC, and bridges authentication and real-time quota telemetry across desktop monitoring tools—including **Rainmeter** and **TrafficMonitor**.
 
 <p align="center">
-  <img src="screenshot.png" width="460" alt="AgVerse Main Interface" />
+  <img src="screenshot.png" width="760" alt="AgVerse Main Interface" />
 </p>
 
 ---
@@ -29,8 +29,8 @@ Official standalone installers and portable single-file binaries are available d
 
 | Architecture | Standalone Setup (~50 MB, Recommended) | Lightweight Setup (~2 MB) | Portable (Lightweight, ~450 KB) | Portable (Self-Contained, ~50 MB) |
 | :--- | :--- | :--- | :--- | :--- |
-| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.1-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.1-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.1-win-x64-portable.exe` | `AgVerse-v2.3.1-win-x64-portable-selfcontained.exe` |
-| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.1-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.1-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.1-win-x86-portable.exe` | `AgVerse-v2.3.1-win-x86-portable-selfcontained.exe` |
+| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.2-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.2-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.2-win-x64-portable.exe` | `AgVerse-v2.3.2-win-x64-portable-selfcontained.exe` |
+| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.2-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.2-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.2-win-x86-portable.exe` | `AgVerse-v2.3.2-win-x86-portable-selfcontained.exe` |
 
 > [!TIP]
 > - **Standalone Setup (~50 MB, Recommended)**: Installs the complete self-contained package. Runs on any Windows 10/11 system out-of-the-box without requiring .NET Runtime pre-installed.
@@ -47,6 +47,8 @@ Official standalone installers and portable single-file binaries are available d
 
 ## ⚡ Key Capabilities
 
+- **Modern Native UI with Dark & Light Modes**: Redesigned 2-pane workspace with responsive stacked mode, persistent Obsidian Dark and Porcelain Light themes (live header toggle), embedded **IBM Plex Sans** and **JetBrains Mono** fonts, custom rounded dropdowns, and crisp vector icons.
+- **Profile Priority Playlist & Quick Search**: Reorder profiles via drag-and-drop, hover arrows, or `Alt+Up`/`Alt+Down`, toggle between `Priority` and `A–Z` sorting, filter profiles live, rename inline, and refresh Remote Control state asynchronously without blocking the UI.
 - **Simultaneous Multi-Account Instances**: Run as many concurrent Antigravity windows as needed, each bound to a separate Google account.
 - **Concurrent Multi-Profile Remote Control**: Connect multiple profiles to web and **Antigravity Mobile** at the same time from one PC—lightweight headless hosts, static `<prefix>-<profile>` device names, live status, and system tray persistence.
 - **Windows Credential Ring Bypass**: Automatically stores OAuth credentials safely in isolated profile homes via environment sandboxing, preventing global `wincred` overwriting.

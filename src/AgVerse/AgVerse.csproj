@@ -11,7 +11,7 @@
     <RootNamespace>AgVerse</RootNamespace>
     <Product>AgVerse</Product>
     <Title>AgVerse - Multi-Profile Manager for Antigravity</Title>
-    <Version>2.3.1</Version>
+    <Version>2.3.2</Version>
     <Description>Multi-Profile Manager &amp; Workspace Isolation for Google Antigravity</Description>
   </PropertyGroup>
 
@@ -20,11 +20,23 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>AgVerse.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="..\..\github_16.png" Link="Resources\github_16.png" />
     <EmbeddedResource Include="..\..\github_20.png" Link="Resources\github_20.png" />
     <EmbeddedResource Include="..\..\github_24.png" Link="Resources\github_24.png" />
     <EmbeddedResource Include="..\..\github_32.png" Link="Resources\github_32.png" />
     <EmbeddedResource Include="..\..\icon.ico" Link="Resources\icon.ico" />
+    <EmbeddedResource Include="Fonts\IBMPlexSans-Regular.ttf" Link="Fonts\IBMPlexSans-Regular.ttf" />
+    <EmbeddedResource Include="Fonts\IBMPlexSans-Medium.ttf" Link="Fonts\IBMPlexSans-Medium.ttf" />
+    <EmbeddedResource Include="Fonts\IBMPlexSans-SemiBold.ttf" Link="Fonts\IBMPlexSans-SemiBold.ttf" />
+    <EmbeddedResource Include="Fonts\IBMPlexSans-Bold.ttf" Link="Fonts\IBMPlexSans-Bold.ttf" />
+    <EmbeddedResource Include="Fonts\JetBrainsMono-Regular.ttf" Link="Fonts\JetBrainsMono-Regular.ttf" />
+    <EmbeddedResource Include="Fonts\JetBrainsMono-Medium.ttf" Link="Fonts\JetBrainsMono-Medium.ttf" />
   </ItemGroup>
 
 </Project>

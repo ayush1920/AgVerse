@@ -36,8 +36,34 @@ namespace AgVerse
         public const string FormatId = "agverse-session-tokens";
         public const int FormatVersion = 2;
 
-        public static string DefaultIdeTokenPath =>
-            Path.Combine(AntigravityCore.RealUserHome, ".gemini", "jetski-standalone-oauth-token");
+        private static string? _testDefaultIdeTokenPath;
+
+        internal static void ConfigureDefaultIdeTokenPathForTesting(string? path)
+        {
+            _testDefaultIdeTokenPath = path;
+        }
+
+        public static string DefaultIdeTokenPath
+        {
+            get
+            {
+                if (_testDefaultIdeTokenPath != null)
+                    return _testDefaultIdeTokenPath;
+
+                if (AntigravityCore.IsTestingMode)
+                {
+                    string? configDir = Path.GetDirectoryName(AntigravityCore.ConfigFile);
+                    return Path.Combine(configDir ?? AntigravityCore.ProfilesDir, "default-ide-token");
+                }
+
+                if (VaultBridge.IsTestingVault)
+                {
+                    return Path.Combine(VaultBridge.VaultDir, "default-ide-token");
+                }
+
+                return Path.Combine(AntigravityCore.RealUserHome, ".gemini", "jetski-standalone-oauth-token");
+            }
+        }
 
         public static int CountExportableProfiles()
         {

@@ -70,11 +70,25 @@ namespace AgVerse
         private static DateTime _lastDesktopScanUtc = DateTime.MinValue;
         private static bool _initialized = false;
 
+        private static string? _testStateDir;
+
         public static event Action? StatusChanged;
 
-        private static string StateDir => Path.Combine(
+        private static string StateDir => _testStateDir ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "AgVerse");
+
+        internal static void ConfigureStateDirForTesting(string? stateDir)
+        {
+            lock (Sync)
+            {
+                _testStateDir = stateDir;
+                _initialized = false;
+                Hosts.Clear();
+                _cachedDesktopProfiles.Clear();
+                _lastDesktopScanUtc = DateTime.MinValue;
+            }
+        }
 
         private static string StateFile => Path.Combine(StateDir, "rc_state.json");
         private static string LogsDir => Path.Combine(StateDir, "rc_logs");
