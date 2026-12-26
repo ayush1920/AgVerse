@@ -141,6 +141,14 @@ namespace AgVerse
                 ["perm_review"] = "Request review",
                 ["lbl_turbo_warn"] = "Turbo · Full access",
                 ["lbl_perm_reset_note"] = "Resets per-project overrides",
+                ["lbl_group_by"] = "Group by",
+                ["group_project"] = "Project",
+                ["group_repo"] = "Repo",
+                ["group_status"] = "Status",
+                ["lbl_sort_by"] = "Sort by",
+                ["sort_last_updated"] = "Last Updated",
+                ["sort_last_user_prompt"] = "Last User Prompt",
+                ["sort_custom"] = "Custom",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Launch Desktop App",
@@ -295,6 +303,14 @@ namespace AgVerse
                 ["perm_review"] = "Solicitar Revisão",
                 ["lbl_turbo_warn"] = "Turbo = acesso total",
                 ["lbl_perm_reset_note"] = "Alterar isso redefine substituições por projeto",
+                ["lbl_group_by"] = "Agrupar por",
+                ["group_project"] = "Projeto",
+                ["group_repo"] = "Repositório",
+                ["group_status"] = "Status",
+                ["lbl_sort_by"] = "Ordenar por",
+                ["sort_last_updated"] = "Última atualização",
+                ["sort_last_user_prompt"] = "Último prompt",
+                ["sort_custom"] = "Personalizado",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Abrir App Desktop",
@@ -449,6 +465,14 @@ namespace AgVerse
                 ["perm_review"] = "Solicitar Revisión",
                 ["lbl_turbo_warn"] = "Turbo = acceso total",
                 ["lbl_perm_reset_note"] = "Cambiar esto restablece anulaciones por proyecto",
+                ["lbl_group_by"] = "Agrupar por",
+                ["group_project"] = "Proyecto",
+                ["group_repo"] = "Repositorio",
+                ["group_status"] = "Estado",
+                ["lbl_sort_by"] = "Ordenar por",
+                ["sort_last_updated"] = "Última actualización",
+                ["sort_last_user_prompt"] = "Último prompt",
+                ["sort_custom"] = "Personalizado",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Abrir App de Escritorio",
@@ -603,6 +627,14 @@ namespace AgVerse
                 ["perm_review"] = "Запрос проверки",
                 ["lbl_turbo_warn"] = "Turbo = полный доступ",
                 ["lbl_perm_reset_note"] = "Изменение сбрасывает настройки проектов",
+                ["lbl_group_by"] = "Группировать по",
+                ["group_project"] = "Проект",
+                ["group_repo"] = "Репозиторий",
+                ["group_status"] = "Статус",
+                ["lbl_sort_by"] = "Сортировать по",
+                ["sort_last_updated"] = "Последнее обновление",
+                ["sort_last_user_prompt"] = "Последний запрос",
+                ["sort_custom"] = "Вручную",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Запустить Desktop App",

@@ -670,6 +670,95 @@ namespace AgVerse.Tests
         }
 
         [Fact]
+        public void ProjectsGroupAndSortDefaults_PersistPropagateAndBindInMainForm()
+        {
+            using var sandbox = new TestSandbox();
+            sandbox.CreateSyntheticProfile("Work", "work@example.com");
+            sandbox.CreateSyntheticProfile("Personal", "personal@example.com");
+
+            // Simulate an older profile with "status" and missing projectsFolderSortBy + unrelated key
+            string personalStorage = Path.Combine(sandbox.ProfilesDir, "Personal", "data", "app_storage.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(personalStorage)!);
+            File.WriteAllText(personalStorage, "{\"projectsGroupBy\":\"status\",\"customKeep\":\"yes\"}");
+
+            // Simulate Master app_storage.json inside the sandbox (never touches real %APPDATA%)
+            string masterStorage = Path.Combine(Path.GetDirectoryName(sandbox.MasterProjectsDir)!, "app_storage.json");
+            File.WriteAllText(masterStorage, "{\"projectsGroupBy\":\"status\",\"masterKeep\":\"ok\"}");
+
+            // Defaults before any user override
+            Assert.Equal(AntigravityCore.GroupByProject, AntigravityCore.GetProjectsGroupByConfig());
+            Assert.Equal(AntigravityCore.SortByLastUpdated, AntigravityCore.GetProjectsSortByConfig());
+
+            // SyncAllProfiles creates missing app_storage.json on Work, migrates Personal, updates Master, preserves unrelated keys
+            AntigravityCore.SyncAllProfiles();
+            string workStorage = Path.Combine(sandbox.ProfilesDir, "Work", "data", "app_storage.json");
+            Assert.True(File.Exists(workStorage));
+
+            foreach (string path in new[] { workStorage, personalStorage, masterStorage })
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+                Assert.Equal("project", doc.RootElement.GetProperty("projectsGroupBy").GetString());
+                Assert.Equal("last_updated", doc.RootElement.GetProperty("projectsFolderSortBy").GetString());
+            }
+            using (var pDoc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(personalStorage)))
+                Assert.Equal("yes", pDoc.RootElement.GetProperty("customKeep").GetString());
+            using (var mDoc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(masterStorage)))
+                Assert.Equal("ok", mDoc.RootElement.GetProperty("masterKeep").GetString());
+
+            // Invalid config values safely fall back to defaults
+            AntigravityCore.SaveConfigProperty("projects_group_by", System.Text.Json.Nodes.JsonValue.Create("invalid"));
+            AntigravityCore.SaveConfigProperty("projects_sort_by", System.Text.Json.Nodes.JsonValue.Create("bogus"));
+            Assert.Equal(AntigravityCore.GroupByProject, AntigravityCore.GetProjectsGroupByConfig());
+            Assert.Equal(AntigravityCore.SortByLastUpdated, AntigravityCore.GetProjectsSortByConfig());
+
+            // UI dropdowns bind defaults and propagate changes across all profiles + Master
+            StaTestRunner.Run(() =>
+            {
+                using var form = new MainForm();
+                form.Show();
+                Application.DoEvents();
+
+                var cbGroup = GetField<GlassComboBox>(form, "_cbGroupBy");
+                var cbSort = GetField<GlassComboBox>(form, "_cbSortBy");
+                Assert.Equal(0, cbGroup.SelectedIndex);
+                Assert.Equal(0, cbSort.SelectedIndex);
+
+                cbGroup.SelectedIndex = 1; // Repo
+                cbSort.SelectedIndex = 1;  // Last User Prompt
+                Application.DoEvents();
+
+                Assert.Equal(AntigravityCore.GroupByRepo, AntigravityCore.GetProjectsGroupByConfig());
+                Assert.Equal(AntigravityCore.SortByLastUserPrompt, AntigravityCore.GetProjectsSortByConfig());
+
+                foreach (string path in new[] { workStorage, personalStorage, masterStorage })
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+                    Assert.Equal("repo", doc.RootElement.GetProperty("projectsGroupBy").GetString());
+                    Assert.Equal("last_user_prompt", doc.RootElement.GetProperty("projectsFolderSortBy").GetString());
+                }
+
+                // Switch language and verify SelectedIndex preserved without overwriting config
+                var cbLang = GetField<GlassComboBox>(form, "_cbLanguage");
+                try
+                {
+                    cbLang.SelectedItem = "Español";
+                    Application.DoEvents();
+                    Assert.Equal(1, cbGroup.SelectedIndex);
+                    Assert.Equal(1, cbSort.SelectedIndex);
+                    Assert.Equal(AntigravityCore.GroupByRepo, AntigravityCore.GetProjectsGroupByConfig());
+                    Assert.Equal(AntigravityCore.SortByLastUserPrompt, AntigravityCore.GetProjectsSortByConfig());
+                }
+                finally
+                {
+                    cbLang.SelectedItem = "English";
+                    Localization.SetLanguage("en", AntigravityCore.ConfigFile);
+                }
+
+                form.Close();
+            });
+        }
+
+        [Fact]
         public void FramelessChrome_PersistentSidebarWidth_PriorityButtonBg_AndNoRowArrows()
         {
             using var sandbox = new TestSandbox();

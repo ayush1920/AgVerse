@@ -8,7 +8,7 @@
 
 #define MyAppName "AgVerse"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.3.3"
+  #define MyAppVersion "2.3.4"
 #endif
 #define MyAppPublisher "Ayush"
 #define MyAppURL "https://github.com/ayush1920/AgVerse"

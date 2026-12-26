@@ -110,6 +110,21 @@ namespace AgVerse
             return Path.Combine(RealUserHome, ".gemini", "config", "config.json");
         }
 
+        private static string? GetMasterAppStoragePath()
+        {
+            if (_testMasterProjectsDir != null)
+            {
+                string? cfgDir = Path.GetDirectoryName(_testMasterProjectsDir);
+                return string.IsNullOrEmpty(cfgDir) ? null : Path.Combine(cfgDir, "app_storage.json");
+            }
+            if (IsTestingMode)
+            {
+                return null;
+            }
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            return string.IsNullOrEmpty(appData) ? null : Path.Combine(appData, "Antigravity", "app_storage.json");
+        }
+
         private static string DetermineArchivedProjectsDir()
         {
             string target = Path.Combine(BaseDir, "archived_projects");
@@ -719,6 +734,8 @@ namespace AgVerse
             // Clean any leftover archived files from Master and mirror active projects back to Master
             try
             {
+                ApplyAppStorageDefaultsToMaster();
+
                 if (Directory.Exists(MasterProjectsDir))
                 {
                     foreach (var ap in archived.Values)
@@ -939,18 +956,180 @@ namespace AgVerse
             try
             {
                 string appStoragePath = Path.Combine(profilePath, "data", "app_storage.json");
-                if (File.Exists(appStoragePath))
+                ApplyAppStorageSettingsToFile(
+                    appStoragePath,
+                    createIfMissing: true,
+                    groupBy: GetProjectsGroupByConfig(),
+                    sortBy: GetProjectsSortByConfig(),
+                    contextIndicator: GetContextQuotaIndicatorConfig());
+            }
+            catch { }
+        }
+
+        public const string GroupByProject = "project";
+        public const string GroupByRepo = "repo";
+        public const string GroupByStatus = "status";
+
+        public const string SortByLastUpdated = "last_updated";
+        public const string SortByLastUserPrompt = "last_user_prompt";
+        public const string SortByCustom = "custom";
+
+        private static bool ApplyAppStorageSettingsToFile(
+            string appStoragePath,
+            bool createIfMissing,
+            string? groupBy = null,
+            string? sortBy = null,
+            bool? contextIndicator = null)
+        {
+            try
+            {
+                bool exists = File.Exists(appStoragePath);
+                if (!exists && !createIfMissing) return false;
+
+                string? dir = Path.GetDirectoryName(appStoragePath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+                JsonObject appRoot;
+                if (exists)
                 {
-                    string targetStr = GetContextQuotaIndicatorConfig() ? "true" : "false";
-                    var appRoot = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(appStoragePath)) as System.Text.Json.Nodes.JsonObject;
-                    if (appRoot != null && appRoot["contextUsageIndicatorEnabled"]?.ToString() != targetStr)
+                    try
+                    {
+                        appRoot = JsonNode.Parse(File.ReadAllText(appStoragePath)) as JsonObject ?? new JsonObject();
+                    }
+                    catch
+                    {
+                        // Do not overwrite corrupted/non-object app_storage.json blindly.
+                        return false;
+                    }
+                }
+                else
+                {
+                    appRoot = new JsonObject();
+                }
+
+                bool changed = !exists;
+
+                if (contextIndicator.HasValue)
+                {
+                    string targetStr = contextIndicator.Value ? "true" : "false";
+                    if (appRoot["contextUsageIndicatorEnabled"]?.ToString() != targetStr)
                     {
                         appRoot["contextUsageIndicatorEnabled"] = targetStr;
-                        File.WriteAllText(appStoragePath, appRoot.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                        changed = true;
                     }
+                }
+
+                if (!string.IsNullOrEmpty(groupBy) && appRoot["projectsGroupBy"]?.ToString() != groupBy)
+                {
+                    appRoot["projectsGroupBy"] = groupBy;
+                    changed = true;
+                }
+
+                if (!string.IsNullOrEmpty(sortBy) && appRoot["projectsFolderSortBy"]?.ToString() != sortBy)
+                {
+                    appRoot["projectsFolderSortBy"] = sortBy;
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    File.WriteAllText(appStoragePath, appRoot.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                    return true;
                 }
             }
             catch { }
+            return false;
+        }
+
+        private static void ApplyAppStorageDefaultsToMaster()
+        {
+            try
+            {
+                string? masterAppStorage = GetMasterAppStoragePath();
+                if (!string.IsNullOrEmpty(masterAppStorage) && File.Exists(masterAppStorage))
+                {
+                    ApplyAppStorageSettingsToFile(
+                        masterAppStorage,
+                        createIfMissing: false,
+                        groupBy: GetProjectsGroupByConfig(),
+                        sortBy: GetProjectsSortByConfig());
+                }
+            }
+            catch { }
+        }
+
+        private static string NormalizeProjectsGroupBy(string? raw)
+        {
+            string val = (raw ?? "").Trim().ToLowerInvariant();
+            return val switch
+            {
+                GroupByRepo => GroupByRepo,
+                GroupByStatus => GroupByStatus,
+                _ => GroupByProject
+            };
+        }
+
+        private static string NormalizeProjectsSortBy(string? raw)
+        {
+            string val = (raw ?? "").Trim().ToLowerInvariant();
+            return val switch
+            {
+                SortByLastUserPrompt => SortByLastUserPrompt,
+                SortByCustom => SortByCustom,
+                _ => SortByLastUpdated
+            };
+        }
+
+        public static string GetProjectsGroupByConfig()
+        {
+            foreach (string cfg in GetConfigFiles())
+            {
+                try
+                {
+                    if (File.Exists(cfg))
+                    {
+                        var node = JsonNode.Parse(File.ReadAllText(cfg)) as JsonObject;
+                        string? val = node?["projects_group_by"]?.ToString();
+                        if (!string.IsNullOrWhiteSpace(val)) return NormalizeProjectsGroupBy(val);
+                    }
+                }
+                catch { }
+            }
+            return GroupByProject;
+        }
+
+        public static void SetProjectsGroupByConfig(string groupBy)
+        {
+            string normalized = NormalizeProjectsGroupBy(groupBy);
+            SaveConfigProperty("projects_group_by", JsonValue.Create(normalized));
+            ApplyAppStorageDefaultsToMaster();
+            SyncAllProfiles();
+        }
+
+        public static string GetProjectsSortByConfig()
+        {
+            foreach (string cfg in GetConfigFiles())
+            {
+                try
+                {
+                    if (File.Exists(cfg))
+                    {
+                        var node = JsonNode.Parse(File.ReadAllText(cfg)) as JsonObject;
+                        string? val = node?["projects_sort_by"]?.ToString();
+                        if (!string.IsNullOrWhiteSpace(val)) return NormalizeProjectsSortBy(val);
+                    }
+                }
+                catch { }
+            }
+            return SortByLastUpdated;
+        }
+
+        public static void SetProjectsSortByConfig(string sortBy)
+        {
+            string normalized = NormalizeProjectsSortBy(sortBy);
+            SaveConfigProperty("projects_sort_by", JsonValue.Create(normalized));
+            ApplyAppStorageDefaultsToMaster();
+            SyncAllProfiles();
         }
 
         public static string GetConversationWidthConfig()

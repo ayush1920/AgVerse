@@ -130,6 +130,10 @@ namespace AgVerse
         private Label _lblDefaultPerms = null!;
         private GlassComboBox _cbPermissionPreset = null!;
         private Label _lblPermResetNote = null!;
+        private Label _lblGroupBy = null!;
+        private GlassComboBox _cbGroupBy = null!;
+        private Label _lblSortBy = null!;
+        private GlassComboBox _cbSortBy = null!;
 
         // Footer
         private Panel _footerPanel = null!;
@@ -163,6 +167,8 @@ namespace AgVerse
         private bool _forceExit = false;
         private bool _isUpdatingPresetCombo = false;
         private bool _isUpdatingWidthCombo = false;
+        private bool _isUpdatingGroupByCombo = false;
+        private bool _isUpdatingSortByCombo = false;
         private bool _isUpdatingLanguageCombo = false;
         private bool _isUpdatingSwitches = false;
         private bool _isRefreshingRc = false;
@@ -476,7 +482,7 @@ namespace AgVerse
 
             _lblVersion = new Label
             {
-                Text = "v2.3.3",
+                Text = "v2.3.4",
                 AutoSize = true,
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.MonoSmall,
@@ -825,7 +831,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 0, 0, Dpi(10))
+                Padding = new Padding(0, 0, 0, Dpi(6))
             };
 
             _heroTop = new Panel
@@ -1211,7 +1217,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(12), 0, Dpi(10))
+                Padding = new Padding(0, Dpi(8), 0, Dpi(6))
             };
             _zoneGlobalRc.Paint += (_, e) =>
             {
@@ -1250,8 +1256,8 @@ namespace AgVerse
             _rcMetricRow = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(46),
-                Padding = new Padding(0, Dpi(4), 0, Dpi(2)),
+                Height = Dpi(42),
+                Padding = new Padding(0, Dpi(2), 0, Dpi(1)),
                 BackColor = Color.Transparent
             };
 
@@ -1426,7 +1432,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(12), 0, Dpi(4))
+                Padding = new Padding(0, Dpi(8), 0, Dpi(2))
             };
             _zoneIdeDefaults.Paint += (_, e) =>
             {
@@ -1437,7 +1443,7 @@ namespace AgVerse
             var ideHead = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(26),
+                Height = Dpi(22),
                 BackColor = Color.Transparent
             };
             _lblSecIdeDefaults = new Label
@@ -1468,13 +1474,14 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ColumnCount = 2,
-                RowCount = 2,
+                RowCount = 3,
                 BackColor = GlassTheme.Shell,
-                Padding = new Padding(0, Dpi(4), 0, 0),
+                Padding = new Padding(0, Dpi(2), 0, 0),
                 Margin = Padding.Empty
             };
             _defaultsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             _defaultsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
@@ -1562,8 +1569,8 @@ namespace AgVerse
             var widthCell = new Panel
             {
                 Dock = DockStyle.Fill,
-                Height = Dpi(58),
-                Margin = new Padding(0, 0, Dpi(16), 0),
+                Height = Dpi(52),
+                Margin = new Padding(0, 0, Dpi(16), Dpi(6)),
                 BackColor = GlassTheme.Shell
             };
             _lblConvWidth = new Label
@@ -1613,8 +1620,8 @@ namespace AgVerse
             var permCell = new Panel
             {
                 Dock = DockStyle.Fill,
-                Height = Dpi(72),
-                Margin = new Padding(Dpi(8), 0, 0, 0),
+                Height = Dpi(74),
+                Margin = new Padding(Dpi(8), 0, 0, Dpi(6)),
                 BackColor = GlassTheme.Shell
             };
             _lblDefaultPerms = new Label
@@ -1657,17 +1664,119 @@ namespace AgVerse
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Caption,
                 ForeColor = _cbPermissionPreset.SelectedIndex == 0 ? GlassTheme.Warn : GlassTheme.TextLo,
-                Padding = new Padding(0, Dpi(5), 0, 0)
+                Padding = new Padding(0, Dpi(3), 0, Dpi(2))
             };
 
             permCell.Controls.Add(_lblPermResetNote);
             permCell.Controls.Add(_cbPermissionPreset);
             permCell.Controls.Add(_lblDefaultPerms);
 
+            // Group by cell (projectsGroupBy in data/app_storage.json + Master)
+            var groupCell = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Height = Dpi(52),
+                Margin = new Padding(0, 0, Dpi(16), 0),
+                BackColor = GlassTheme.Shell
+            };
+            _lblGroupBy = new Label
+            {
+                Text = Localization.T("lbl_group_by"),
+                Dock = DockStyle.Top,
+                Height = Dpi(19),
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Label,
+                ForeColor = GlassTheme.TextMid
+            };
+            _cbGroupBy = new GlassComboBox
+            {
+                Name = "cbProjectsGroupBy",
+                AccessibleName = "Group by",
+                Dock = DockStyle.Top,
+                Height = Dpi(30),
+                Font = GlassTheme.TypeScale.Body
+            };
+            PopulateGroupByItems(preserveSelection: false);
+            string curGroup = AntigravityCore.GetProjectsGroupByConfig();
+            _isUpdatingGroupByCombo = true;
+            _cbGroupBy.SelectedIndex = curGroup switch
+            {
+                AntigravityCore.GroupByRepo => 1,
+                AntigravityCore.GroupByStatus => 2,
+                _ => 0
+            };
+            _isUpdatingGroupByCombo = false;
+            _cbGroupBy.SelectedIndexChanged += (_, _) =>
+            {
+                if (_isUpdatingGroupByCombo) return;
+                string val = _cbGroupBy.SelectedIndex switch
+                {
+                    1 => AntigravityCore.GroupByRepo,
+                    2 => AntigravityCore.GroupByStatus,
+                    _ => AntigravityCore.GroupByProject
+                };
+                AntigravityCore.SetProjectsGroupByConfig(val);
+            };
+            _toolTip.SetToolTip(_cbGroupBy, "Sets projectsGroupBy in app_storage.json across all profiles and Master (default: Project).");
+            groupCell.Controls.Add(_cbGroupBy);
+            groupCell.Controls.Add(_lblGroupBy);
+
+            // Sort by cell (projectsFolderSortBy in data/app_storage.json + Master)
+            var sortCell = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Height = Dpi(52),
+                Margin = new Padding(Dpi(8), 0, 0, 0),
+                BackColor = GlassTheme.Shell
+            };
+            _lblSortBy = new Label
+            {
+                Text = Localization.T("lbl_sort_by"),
+                Dock = DockStyle.Top,
+                Height = Dpi(19),
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Label,
+                ForeColor = GlassTheme.TextMid
+            };
+            _cbSortBy = new GlassComboBox
+            {
+                Name = "cbProjectsSortBy",
+                AccessibleName = "Sort by",
+                Dock = DockStyle.Top,
+                Height = Dpi(30),
+                Font = GlassTheme.TypeScale.Body
+            };
+            PopulateSortByItems(preserveSelection: false);
+            string curSort = AntigravityCore.GetProjectsSortByConfig();
+            _isUpdatingSortByCombo = true;
+            _cbSortBy.SelectedIndex = curSort switch
+            {
+                AntigravityCore.SortByLastUserPrompt => 1,
+                AntigravityCore.SortByCustom => 2,
+                _ => 0
+            };
+            _isUpdatingSortByCombo = false;
+            _cbSortBy.SelectedIndexChanged += (_, _) =>
+            {
+                if (_isUpdatingSortByCombo) return;
+                string val = _cbSortBy.SelectedIndex switch
+                {
+                    1 => AntigravityCore.SortByLastUserPrompt,
+                    2 => AntigravityCore.SortByCustom,
+                    _ => AntigravityCore.SortByLastUpdated
+                };
+                AntigravityCore.SetProjectsSortByConfig(val);
+            };
+            _toolTip.SetToolTip(_cbSortBy, "Sets projectsFolderSortBy in app_storage.json across all profiles and Master (default: Last Updated).");
+            sortCell.Controls.Add(_cbSortBy);
+            sortCell.Controls.Add(_lblSortBy);
+
             _defaultsGrid.Controls.Add(_verboseCell, 0, 0);
             _defaultsGrid.Controls.Add(_quotaCell, 1, 0);
             _defaultsGrid.Controls.Add(widthCell, 0, 1);
             _defaultsGrid.Controls.Add(permCell, 1, 1);
+            _defaultsGrid.Controls.Add(groupCell, 0, 2);
+            _defaultsGrid.Controls.Add(sortCell, 1, 2);
 
             _zoneIdeDefaults.Controls.Add(_defaultsGrid);
             _zoneIdeDefaults.Controls.Add(ideHead);
@@ -1833,7 +1942,7 @@ namespace AgVerse
             bool narrowInspector = availW < Dpi(600);
 
             int padX = narrowInspector ? Dpi(16) : Dpi(24);
-            _inspectorContent.Padding = new Padding(padX, Dpi(12), padX, Dpi(8));
+            _inspectorContent.Padding = new Padding(padX, Dpi(8), padX, Dpi(4));
             int innerW = Math.Max(Dpi(260), availW - padX * 2);
 
             // 1. Hero Top (single-line ellipsized name OR inline rename box)
@@ -1956,7 +2065,7 @@ namespace AgVerse
             }
 
             // 5. Zone 3: Global IDE Defaults Grid (1 or 2 columns + dynamic text wrapping height)
-            if (_defaultsGrid != null && _defaultsGrid.Controls.Count == 4)
+            if (_defaultsGrid != null && _defaultsGrid.Controls.Count == 6)
             {
                 int desiredCols = narrowInspector ? 1 : 2;
                 if (_defaultsGrid.ColumnCount != desiredCols)
@@ -1965,6 +2074,8 @@ namespace AgVerse
                     var c1 = _defaultsGrid.Controls[1];
                     var c2 = _defaultsGrid.Controls[2];
                     var c3 = _defaultsGrid.Controls[3];
+                    var c4 = _defaultsGrid.Controls[4];
+                    var c5 = _defaultsGrid.Controls[5];
 
                     _defaultsGrid.SuspendLayout();
                     _defaultsGrid.ColumnStyles.Clear();
@@ -1972,40 +2083,47 @@ namespace AgVerse
                     if (desiredCols == 1)
                     {
                         _defaultsGrid.ColumnCount = 1;
-                        _defaultsGrid.RowCount = 4;
+                        _defaultsGrid.RowCount = 6;
                         _defaultsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                        for (int r = 0; r < 4; r++) _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        for (int r = 0; r < 6; r++) _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                         _defaultsGrid.SetCellPosition(c0, new TableLayoutPanelCellPosition(0, 0));
                         _defaultsGrid.SetCellPosition(c1, new TableLayoutPanelCellPosition(0, 1));
                         _defaultsGrid.SetCellPosition(c2, new TableLayoutPanelCellPosition(0, 2));
                         _defaultsGrid.SetCellPosition(c3, new TableLayoutPanelCellPosition(0, 3));
-                        c0.Margin = new Padding(0, 0, 0, Dpi(8));
-                        c1.Margin = new Padding(0, 0, 0, Dpi(8));
-                        c2.Margin = new Padding(0, 0, 0, Dpi(8));
-                        c3.Margin = Padding.Empty;
+                        _defaultsGrid.SetCellPosition(c4, new TableLayoutPanelCellPosition(0, 4));
+                        _defaultsGrid.SetCellPosition(c5, new TableLayoutPanelCellPosition(0, 5));
+                        c0.Margin = new Padding(0, 0, 0, Dpi(6));
+                        c1.Margin = new Padding(0, 0, 0, Dpi(6));
+                        c2.Margin = new Padding(0, 0, 0, Dpi(6));
+                        c3.Margin = new Padding(0, 0, 0, Dpi(6));
+                        c4.Margin = new Padding(0, 0, 0, Dpi(6));
+                        c5.Margin = Padding.Empty;
                     }
                     else
                     {
                         _defaultsGrid.ColumnCount = 2;
-                        _defaultsGrid.RowCount = 2;
+                        _defaultsGrid.RowCount = 3;
                         _defaultsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
                         _defaultsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-                        _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                        _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        for (int r = 0; r < 3; r++) _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                         _defaultsGrid.SetCellPosition(c0, new TableLayoutPanelCellPosition(0, 0));
                         _defaultsGrid.SetCellPosition(c1, new TableLayoutPanelCellPosition(1, 0));
                         _defaultsGrid.SetCellPosition(c2, new TableLayoutPanelCellPosition(0, 1));
                         _defaultsGrid.SetCellPosition(c3, new TableLayoutPanelCellPosition(1, 1));
-                        c0.Margin = new Padding(0, 0, Dpi(16), Dpi(8));
-                        c1.Margin = new Padding(Dpi(8), 0, 0, Dpi(8));
-                        c2.Margin = new Padding(0, 0, Dpi(16), 0);
-                        c3.Margin = new Padding(Dpi(8), 0, 0, 0);
+                        _defaultsGrid.SetCellPosition(c4, new TableLayoutPanelCellPosition(0, 2));
+                        _defaultsGrid.SetCellPosition(c5, new TableLayoutPanelCellPosition(1, 2));
+                        c0.Margin = new Padding(0, 0, Dpi(16), Dpi(6));
+                        c1.Margin = new Padding(Dpi(8), 0, 0, Dpi(6));
+                        c2.Margin = new Padding(0, 0, Dpi(16), Dpi(6));
+                        c3.Margin = new Padding(Dpi(8), 0, 0, Dpi(6));
+                        c4.Margin = new Padding(0, 0, Dpi(16), 0);
+                        c5.Margin = new Padding(Dpi(8), 0, 0, 0);
                     }
                     _defaultsGrid.ResumeLayout(true);
                 }
 
-                if (_verboseCell != null) _verboseCell.Height = Dpi(28);
-                if (_quotaCell != null) _quotaCell.Height = Dpi(28);
+                if (_verboseCell != null) _verboseCell.Height = Dpi(26);
+                if (_quotaCell != null) _quotaCell.Height = Dpi(26);
                 _defaultsGrid.PerformLayout();
             }
 
@@ -2065,6 +2183,54 @@ namespace AgVerse
             finally
             {
                 _isUpdatingPresetCombo = false;
+            }
+        }
+
+        private void PopulateGroupByItems(bool preserveSelection)
+        {
+            int idx = _cbGroupBy.SelectedIndex;
+            _isUpdatingGroupByCombo = true;
+            try
+            {
+                _cbGroupBy.Items.Clear();
+                _cbGroupBy.Items.AddRange(new object[]
+                {
+                    Localization.T("group_project"),
+                    Localization.T("group_repo"),
+                    Localization.T("group_status")
+                });
+                if (preserveSelection && idx >= 0 && idx < _cbGroupBy.Items.Count)
+                {
+                    _cbGroupBy.SelectedIndex = idx;
+                }
+            }
+            finally
+            {
+                _isUpdatingGroupByCombo = false;
+            }
+        }
+
+        private void PopulateSortByItems(bool preserveSelection)
+        {
+            int idx = _cbSortBy.SelectedIndex;
+            _isUpdatingSortByCombo = true;
+            try
+            {
+                _cbSortBy.Items.Clear();
+                _cbSortBy.Items.AddRange(new object[]
+                {
+                    Localization.T("sort_last_updated"),
+                    Localization.T("sort_last_user_prompt"),
+                    Localization.T("sort_custom")
+                });
+                if (preserveSelection && idx >= 0 && idx < _cbSortBy.Items.Count)
+                {
+                    _cbSortBy.SelectedIndex = idx;
+                }
+            }
+            finally
+            {
+                _isUpdatingSortByCombo = false;
             }
         }
 
@@ -2864,10 +3030,14 @@ namespace AgVerse
             _lblConvWidth.Text = Localization.T("lbl_conv_width");
             _lblDefaultPerms.Text = Localization.T("lbl_default_perms");
             _lblPermResetNote.Text = Localization.T("lbl_perm_reset_note");
+            _lblGroupBy.Text = Localization.T("lbl_group_by");
+            _lblSortBy.Text = Localization.T("lbl_sort_by");
 
             // Preserve selected indices without firing config writes
             PopulateConversationWidthItems(preserveSelection: true);
             PopulatePermissionPresetItems(preserveSelection: true);
+            PopulateGroupByItems(preserveSelection: true);
+            PopulateSortByItems(preserveSelection: true);
 
             _lblInfoShared.Text = Localization.T("info_default_shared");
             if (_btnThemeToggle != null)
