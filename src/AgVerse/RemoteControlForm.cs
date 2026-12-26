@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 namespace AgVerse
 {
-    public sealed class RemoteControlForm : Form
+    public sealed class RemoteControlForm : GlassForm
     {
         private sealed class RowMeta
         {
@@ -49,7 +49,6 @@ namespace AgVerse
         public RemoteControlForm()
         {
             AutoScaleMode = AutoScaleMode.None;
-            GlassTheme.ApplyDarkTitleBar(this);
 
             InitializeComponent();
             GlassTheme.ThemeChanged += OnGlassThemeChanged;
@@ -118,29 +117,14 @@ namespace AgVerse
             ForeColor = GlassTheme.TextHi;
             Font = GlassTheme.TypeScale.Body;
 
-            if (Owner?.Icon != null) Icon = Owner.Icon;
+            Icon = Owner?.Icon ?? GlassTheme.LoadAppIcon();
 
-            var root = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(Dpi(18), Dpi(10), Dpi(18), Dpi(14)),
-                RowCount = 6,
-                ColumnCount = 1,
-                BackColor = GlassTheme.Shell
-            };
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 0: Header strip
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 1: Lead info note
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 2: Naming & lifecycle band
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 3: Table
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 4: Detail strip
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 5: Footer actions
-
-            // 0. Header summary strip
             var hdrStrip = new Panel
             {
-                Dock = DockStyle.Fill,
-                Height = Dpi(34),
-                Margin = Padding.Empty
+                Dock = DockStyle.Top,
+                Height = Dpi(42),
+                BackColor = GlassTheme.Shell,
+                Padding = new Padding(Dpi(18), 0, 0, 0)
             };
             hdrStrip.Paint += (_, e) =>
             {
@@ -153,10 +137,22 @@ namespace AgVerse
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
-                Padding = new Padding(0, Dpi(4), 0, 0),
+                BackColor = Color.Transparent,
+                Padding = new Padding(0, Dpi(11), 0, 0),
                 Margin = Padding.Empty
             };
-            hdrLeft.Controls.Add(new Label
+            var appIconMark = new Panel
+            {
+                Size = new Size(Dpi(18), Dpi(18)),
+                BackColor = GlassTheme.Shell,
+                Margin = new Padding(0, Dpi(1), Dpi(8), 0)
+            };
+            appIconMark.Paint += (_, e) =>
+            {
+                e.Graphics.Clear(GlassTheme.Shell);
+                GlassTheme.DrawAppIcon(e.Graphics, appIconMark.ClientRectangle, Icon);
+            };
+            var lblTitle = new Label
             {
                 Text = "Remote Control — Multi-Profile Manager",
                 AutoSize = true,
@@ -164,32 +160,88 @@ namespace AgVerse
                 Font = GlassTheme.TypeScale.Title,
                 ForeColor = GlassTheme.TextHi,
                 Margin = new Padding(0, 0, Dpi(8), 0)
-            });
-            hdrLeft.Controls.Add(new Label
+            };
+            var lblSub = new Label
             {
                 Text = "Headless",
                 AutoSize = true,
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Caption,
                 ForeColor = GlassTheme.TextLo,
-                Margin = new Padding(0, Dpi(3), 0, 0)
-            });
+                Margin = new Padding(0, Dpi(2), 0, 0)
+            };
+            hdrLeft.Controls.Add(appIconMark);
+            hdrLeft.Controls.Add(lblTitle);
+            hdrLeft.Controls.Add(lblSub);
 
             _lblSummary = new Label
             {
                 Name = "lblRcSummary",
                 Text = "0 live  ·  0 headless (0 MB priv)",
                 Dock = DockStyle.Right,
-                AutoSize = true,
+                AutoSize = false,
+                Width = Dpi(260),
                 UseMnemonic = false,
                 TextAlign = ContentAlignment.MiddleRight,
                 Font = GlassTheme.TypeScale.Mono,
                 ForeColor = GlassTheme.TextMid,
-                Padding = new Padding(0, Dpi(6), 0, 0)
+                Padding = new Padding(0, 0, Dpi(10), 0)
             };
-            hdrStrip.Controls.Add(_lblSummary);
+            _lblSummary.TextChanged += (_, _) =>
+            {
+                int w = TextRenderer.MeasureText(_lblSummary.Text, _lblSummary.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+                _lblSummary.Width = Math.Max(Dpi(120), w + Dpi(20));
+            };
+
+            var winCtrlDivider = new Panel
+            {
+                Dock = DockStyle.Right,
+                Width = Dpi(9),
+                BackColor = GlassTheme.Shell
+            };
+            winCtrlDivider.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                int yPad = Dpi(11);
+                e.Graphics.DrawLine(pen, Dpi(4), yPad, Dpi(4), winCtrlDivider.Height - yPad);
+                e.Graphics.DrawLine(pen, 0, winCtrlDivider.Height - 1, winCtrlDivider.Width, winCtrlDivider.Height - 1);
+            };
+            var windowControls = new GlassWindowControls(this)
+            {
+                Name = "windowControlsRc",
+                Dock = DockStyle.Right,
+                ShowMaximizeButton = true
+            };
+
             hdrStrip.Controls.Add(hdrLeft);
-            root.Controls.Add(hdrStrip, 0, 0);
+            hdrStrip.Controls.Add(_lblSummary);
+            hdrStrip.Controls.Add(winCtrlDivider);
+            hdrStrip.Controls.Add(windowControls);
+            hdrStrip.Paint += (_, e) => { };
+            _lblSummary.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                e.Graphics.DrawLine(pen, 0, _lblSummary.Height - 1, _lblSummary.Width, _lblSummary.Height - 1);
+            };
+
+            foreach (Control dragTarget in new Control[] { hdrStrip, hdrLeft, appIconMark, lblTitle, lblSub, _lblSummary, winCtrlDivider })
+            {
+                GlassTheme.AttachHeaderDrag(dragTarget, this);
+            }
+
+            var root = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(Dpi(18), Dpi(6), Dpi(18), Dpi(14)),
+                RowCount = 5,
+                ColumnCount = 1,
+                BackColor = GlassTheme.Shell
+            };
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 0: Lead info note
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 1: Naming & lifecycle band
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 2: Table
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 3: Detail strip
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 4: Footer actions
 
             // 1. Concise Lead Info Banner
             var banner = new Panel
@@ -227,7 +279,7 @@ namespace AgVerse
             };
             banner.Controls.Add(lblLead);
             banner.Controls.Add(infoGlyph);
-            root.Controls.Add(banner, 0, 1);
+            root.Controls.Add(banner, 0, 0);
 
             // 2. Naming & Lifecycle Band
             var configBand = new Panel
@@ -406,7 +458,7 @@ namespace AgVerse
             configStack.Controls.Add(prefixRow, 0, 0);
             configStack.Controls.Add(lifecycleStack, 0, 1);
             configBand.Controls.Add(configStack);
-            root.Controls.Add(configBand, 0, 2);
+            root.Controls.Add(configBand, 0, 1);
 
             // 3. Dark Owner-Drawn 5-Column Profile ListView
             _lv = new GlassListView
@@ -471,7 +523,7 @@ namespace AgVerse
             _lv.DoubleClick += (_, _) => OnEditHostname();
             _lv.Resize += (_, _) => AdjustColumnWidths();
             Shown += (_, _) => AdjustColumnWidths();
-            root.Controls.Add(_lv, 0, 3);
+            root.Controls.Add(_lv, 0, 2);
 
             // 4. Detail Strip + Copy Host
             var detailBox = new Panel
@@ -536,7 +588,7 @@ namespace AgVerse
 
             detailBox.Controls.Add(_lblPhoneTip);
             detailBox.Controls.Add(detailTop);
-            root.Controls.Add(detailBox, 0, 4);
+            root.Controls.Add(detailBox, 0, 3);
 
             // 5. Footer Action Bar
             var btnRow = new Panel
@@ -658,10 +710,11 @@ namespace AgVerse
 
             btnRow.Controls.Add(leftBtns);
             btnRow.Controls.Add(rightBtns);
-            root.Controls.Add(btnRow, 0, 5);
+            root.Controls.Add(btnRow, 0, 4);
 
             CancelButton = _btnClose;
             Controls.Add(root);
+            Controls.Add(hdrStrip);
 
             _refreshTimer = new System.Windows.Forms.Timer { Interval = 2000 };
             _refreshTimer.Tick += OnRefreshTimerTick;

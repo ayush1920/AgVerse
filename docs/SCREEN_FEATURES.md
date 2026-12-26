@@ -1,6 +1,6 @@
 # AgVerse — Complete Per-Screen Feature Inventory
 
-**Target Application**: `AgVerse` (`src/AgVerse/AgVerse.csproj`, `net9.0-windows`, WinForms, v2.3.2)  
+**Target Application**: `AgVerse` (`src/AgVerse/AgVerse.csproj`, `net9.0-windows`, WinForms, v2.3.3)  
 **Source Files Audited**: `Program.cs`, `MainForm.cs`, `RemoteControlForm.cs`, `ProjectsManagerForm.cs`, `RemoteControlService.cs`, `SessionTokenTransfer.cs`, `TokenService.cs`, `VaultBridge.cs`, `AntigravityCore.cs`, `Localization.cs`.  
 **Privacy Note**: All paths, emails, and hostnames in this document use synthetic placeholders (`C:\AgVerse\profiles`, `*@example.com`, `workstation-*`).
 
@@ -88,7 +88,7 @@
 ### 2.7 Window Footer & Background Lifecycle
 - **Info Note**: `Localization.T("info_default_shared")` (`All projects are shared by default · Exclusions configured per profile`). [Baseline]
 - **Language Selector**: Dropdown (`English`, `Português`, `Español`, `Русский`) -> `Localization.SetLanguage(code, ConfigFile)`, invokes `UpdateLocalizedTexts()` (preserving `ComboBox.SelectedIndex` without triggering writes) and `LoadProfiles()`. [Baseline]
-- **Version**: `v2.3.2`. [R3 Enhancement]
+- **Version**: `v2.3.3`. [R3 Enhancement]
 - **Auto-Start RC on `Shown`**: If `GetRcAutoStartConfig()`, runs `Task.Run(RemoteControlService.StartAllEnabled)`. [Baseline]
 - **Auto-Sync on `Activated`**: If `!_isModalOpen` and `>= 3s` since `_lastAutoSyncUtc`, runs `SyncAllProfiles()` and reloads profiles if counts/files changed. [Baseline]
 - **Close / Minimize to Tray (`FormClosing`)**: If `ActiveCount > 0` and `!_forceExit`: minimizes to tray with balloon tip if `GetRcMinimizeToTrayConfig()` is `true`; otherwise prompts `Yes/No/Cancel` (`Keep running in background` / `Stop all hosts and exit` / `Stay open`). Releases `ES_CONTINUOUS` and disposes `NotifyIcon` on actual exit. [Baseline]

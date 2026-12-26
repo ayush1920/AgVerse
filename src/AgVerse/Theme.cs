@@ -106,136 +106,136 @@ namespace AgVerse
     public static class GlassTheme
     {
         public static readonly GlassPalette DarkPalette = new(
-            Backdrop: Color.FromArgb(8, 9, 12),                  // #08090C
-            Shell: Color.FromArgb(16, 18, 22),                   // #101216
-            Sidebar: Color.FromArgb(20, 22, 27),                 // #14161B
-            MenuSurface: Color.FromArgb(22, 24, 29),             // #16181D
-            Control: Color.FromArgb(29, 32, 38),                 // #1D2026
-            ControlHover: Color.FromArgb(40, 44, 52),            // #282C34
-            Border: Color.FromArgb(43, 47, 56),                  // #2B2F38
-            BorderHover: Color.FromArgb(64, 70, 82),             // #404652
-            Hairline: Color.FromArgb(35, 38, 46),                // #23262E
-            RowDivider: Color.FromArgb(26, 29, 35),
-            SelectedRow: Color.FromArgb(35, 38, 47),             // #23262F
-            SelectedRowBorder: Color.FromArgb(56, 60, 71),       // #383C47
-            RowHover: Color.FromArgb(27, 30, 36),                // #1B1E24
-            FooterBg: Color.FromArgb(13, 15, 18),                // #0D0F12
-            TextHi: Color.FromArgb(244, 245, 247),               // #F4F5F7
-            TextMid: Color.FromArgb(180, 183, 190),              // #B4B7BE
-            TextLo: Color.FromArgb(140, 144, 153),               // #8C9099
-            LinkBlue: Color.FromArgb(147, 197, 253),             // #93C5FD
-            CtaBg: Color.FromArgb(244, 245, 247),                // #F4F5F7
-            CtaBgHover: Color.FromArgb(255, 255, 255),           // #FFFFFF
-            CtaBorder: Color.FromArgb(220, 224, 230),
+            Backdrop: Color.FromArgb(13, 15, 19),                  // #0D0F13
+            Shell: Color.FromArgb(17, 19, 23),                     // #111317
+            Sidebar: Color.FromArgb(22, 24, 29),                   // #16181D
+            MenuSurface: Color.FromArgb(24, 26, 32),               // #181A20
+            Control: Color.FromArgb(26, 29, 35),                   // #1A1D23
+            ControlHover: Color.FromArgb(37, 41, 49),              // #252931
+            Border: Color.FromArgb(44, 48, 57),                    // #2C3039
+            BorderHover: Color.FromArgb(66, 72, 85),               // #424855
+            Hairline: Color.FromArgb(36, 40, 48),                  // #242830
+            RowDivider: Color.FromArgb(28, 31, 38),
+            SelectedRow: Color.FromArgb(33, 38, 48),               // #212630
+            SelectedRowBorder: Color.FromArgb(50, 56, 68),         // #323844
+            RowHover: Color.FromArgb(29, 32, 39),                  // #1D2027
+            FooterBg: Color.FromArgb(15, 17, 21),                  // #0F1115
+            TextHi: Color.FromArgb(243, 244, 246),                 // #F3F4F6
+            TextMid: Color.FromArgb(161, 167, 179),                // #A1A7B3
+            TextLo: Color.FromArgb(134, 141, 154),                 // #868D9A
+            LinkBlue: Color.FromArgb(125, 179, 250),               // #7DB3FA
+            CtaBg: Color.FromArgb(243, 244, 246),                  // #F3F4F6
+            CtaBgHover: Color.FromArgb(255, 255, 255),             // #FFFFFF
+            CtaBorder: Color.FromArgb(243, 244, 246),
             CtaBorderHover: Color.White,
-            CtaInk: Color.FromArgb(11, 12, 16),                  // #0B0C10
-            CtaDisabledBg: Color.FromArgb(108, 110, 116),
-            CtaDisabledBorder: Color.FromArgb(120, 122, 128),
+            CtaInk: Color.FromArgb(17, 19, 23),                    // #111317
+            CtaDisabledBg: Color.FromArgb(90, 94, 102),
+            CtaDisabledBorder: Color.FromArgb(90, 94, 102),
             CtaDisabledFg: Color.FromArgb(24, 26, 30),
             GhostHover: Color.FromArgb(34, 38, 46),
-            PillBg: Color.FromArgb(21, 24, 30),
-            PillHover: Color.FromArgb(32, 35, 42),
-            PillActiveBg: Color.FromArgb(46, 50, 60),
-            PillActiveBorder: Color.FromArgb(92, 98, 112),
+            PillBg: Color.FromArgb(22, 24, 29),
+            PillHover: Color.FromArgb(34, 38, 46),
+            PillActiveBg: Color.FromArgb(46, 51, 61),
+            PillActiveBorder: Color.FromArgb(84, 90, 104),
             PillAlertHover: Color.FromArgb(58, 46, 23),
             DisabledBg: Color.FromArgb(22, 24, 29),
-            DisabledFg: Color.FromArgb(102, 106, 115),
+            DisabledFg: Color.FromArgb(100, 105, 115),
             BadgeChipBg: Color.FromArgb(42, 46, 56),
             BadgeChipLuminousBg: Color.FromArgb(30, 0, 0, 0),
-            DefaultGreen: Color.FromArgb(134, 239, 172),         // #86EFAC
-            Live: Color.FromArgb(52, 211, 153),                  // #34D399
+            DefaultGreen: Color.FromArgb(134, 239, 172),
+            Live: Color.FromArgb(52, 211, 153),
             LiveBg: Color.FromArgb(19, 43, 36),
             LiveBorder: Color.FromArgb(34, 84, 68),
-            Warn: Color.FromArgb(251, 191, 36),                  // #FBBF24
+            Warn: Color.FromArgb(245, 158, 11),
             WarnBg: Color.FromArgb(43, 35, 20),
             WarnBorder: Color.FromArgb(90, 69, 28),
-            WarnAlertFg: Color.FromArgb(252, 211, 77),           // #FCD34D
-            Info: Color.FromArgb(56, 189, 248),                  // #38BDF8
+            WarnAlertFg: Color.FromArgb(252, 211, 77),
+            Info: Color.FromArgb(56, 189, 248),
             InfoBg: Color.FromArgb(19, 37, 51),
             InfoBorder: Color.FromArgb(33, 74, 102),
-            Error: Color.FromArgb(248, 113, 113),                // #F87171
+            Error: Color.FromArgb(248, 113, 113),
             ErrorBg: Color.FromArgb(47, 23, 27),
             ErrorBorder: Color.FromArgb(94, 40, 47),
             DangerBg: Color.FromArgb(42, 22, 28),
             DangerHover: Color.FromArgb(61, 28, 36),
             DangerBorder: Color.FromArgb(94, 37, 50),
             DangerBorderHover: Color.FromArgb(130, 48, 66),
-            DangerFg: Color.FromArgb(253, 164, 175),             // #FDA4AF
-            DangerFgHover: Color.FromArgb(254, 205, 211),        // #FECDD3
-            SwitchOffTrack: Color.FromArgb(58, 62, 72),          // #3A3E48
+            DangerFg: Color.FromArgb(248, 113, 113),
+            DangerFgHover: Color.FromArgb(254, 178, 178),
+            SwitchOffTrack: Color.FromArgb(58, 62, 72),
             SwitchDisabledTrack: Color.FromArgb(44, 47, 54),
             SwitchThumb: Color.White,
             SwitchDisabledThumb: Color.FromArgb(180, 183, 190),
             CheckGlyph: Color.FromArgb(11, 12, 16),
             CheckDisabledBg: Color.FromArgb(62, 120, 98),
-            FocusRing: Color.FromArgb(180, 244, 245, 247)
+            FocusRing: Color.FromArgb(180, 147, 197, 253)
         );
 
-        // Porcelain Alabaster Light Palette (WCAG AA >= 4.5:1 text contrast on white/alabaster)
+        // Native Windows Light Palette (Canvas #FFFFFF, Sidebar #F4F5F7, Border #E2E5E9, Primary #17191D, Secondary #667085)
         public static readonly GlassPalette LightPalette = new(
-            Backdrop: Color.FromArgb(233, 236, 241),             // #E9ECF1
-            Shell: Color.FromArgb(255, 255, 255),                // #FFFFFF
-            Sidebar: Color.FromArgb(244, 246, 249),              // #F4F6F9
-            MenuSurface: Color.FromArgb(255, 255, 255),          // #FFFFFF
-            Control: Color.FromArgb(241, 243, 247),              // #F1F3F7
-            ControlHover: Color.FromArgb(229, 233, 240),         // #E5E9F0
-            Border: Color.FromArgb(216, 220, 228),               // #D8DCE4
-            BorderHover: Color.FromArgb(186, 193, 206),          // #BAC1CE
-            Hairline: Color.FromArgb(228, 231, 238),             // #E4E7EE
-            RowDivider: Color.FromArgb(237, 239, 244),           // #EDEFF4
-            SelectedRow: Color.FromArgb(233, 238, 247),          // #E9EEF7
-            SelectedRowBorder: Color.FromArgb(197, 208, 228),    // #C5D0E4
-            RowHover: Color.FromArgb(238, 241, 246),             // #EEF1F6
-            FooterBg: Color.FromArgb(245, 246, 249),             // #F5F6F9
-            TextHi: Color.FromArgb(17, 19, 24),                  // #111318 (18.6:1)
-            TextMid: Color.FromArgb(75, 82, 98),                 // #4B5262 (7.6:1)
-            TextLo: Color.FromArgb(100, 108, 125),               // #646C7D (5.2:1)
-            LinkBlue: Color.FromArgb(29, 78, 216),               // #1D4ED8 (6.7:1)
-            CtaBg: Color.FromArgb(17, 19, 24),                   // #111318 inverted obsidian CTA
-            CtaBgHover: Color.FromArgb(38, 42, 52),              // #262A34
-            CtaBorder: Color.FromArgb(17, 19, 24),
-            CtaBorderHover: Color.FromArgb(38, 42, 52),
-            CtaInk: Color.FromArgb(255, 255, 255),               // #FFFFFF
+            Backdrop: Color.FromArgb(238, 240, 243),               // #EEF0F3
+            Shell: Color.FromArgb(255, 255, 255),                  // #FFFFFF
+            Sidebar: Color.FromArgb(244, 245, 247),                // #F4F5F7
+            MenuSurface: Color.FromArgb(255, 255, 255),            // #FFFFFF
+            Control: Color.FromArgb(255, 255, 255),                // #FFFFFF flat outlined control
+            ControlHover: Color.FromArgb(244, 245, 247),           // #F4F5F7
+            Border: Color.FromArgb(226, 229, 233),                 // #E2E5E9
+            BorderHover: Color.FromArgb(200, 205, 214),            // #C8CDD6
+            Hairline: Color.FromArgb(226, 229, 233),               // #E2E5E9
+            RowDivider: Color.FromArgb(237, 239, 242),
+            SelectedRow: Color.FromArgb(230, 236, 244),            // #E6ECF4 subtle slate tint
+            SelectedRowBorder: Color.FromArgb(214, 223, 236),      // #D6DFEC
+            RowHover: Color.FromArgb(235, 238, 243),               // #EBEEF3
+            FooterBg: Color.FromArgb(248, 249, 251),               // #F8F9FB
+            TextHi: Color.FromArgb(23, 25, 29),                    // #17191D
+            TextMid: Color.FromArgb(102, 112, 133),                // #667085
+            TextLo: Color.FromArgb(102, 112, 133),                 // #667085
+            LinkBlue: Color.FromArgb(29, 78, 216),                 // #1D4ED8
+            CtaBg: Color.FromArgb(23, 25, 29),                     // #17191D single solid primary CTA
+            CtaBgHover: Color.FromArgb(42, 46, 54),                // #2A2E36
+            CtaBorder: Color.FromArgb(23, 25, 29),
+            CtaBorderHover: Color.FromArgb(42, 46, 54),
+            CtaInk: Color.FromArgb(255, 255, 255),                 // #FFFFFF
             CtaDisabledBg: Color.FromArgb(197, 203, 214),
             CtaDisabledBorder: Color.FromArgb(184, 191, 204),
             CtaDisabledFg: Color.FromArgb(255, 255, 255),
-            GhostHover: Color.FromArgb(235, 238, 244),
-            PillBg: Color.FromArgb(248, 249, 252),
-            PillHover: Color.FromArgb(235, 239, 245),
-            PillActiveBg: Color.FromArgb(226, 232, 242),
-            PillActiveBorder: Color.FromArgb(164, 176, 198),
+            GhostHover: Color.FromArgb(235, 238, 243),
+            PillBg: Color.FromArgb(255, 255, 255),
+            PillHover: Color.FromArgb(244, 245, 247),
+            PillActiveBg: Color.FromArgb(230, 236, 244),
+            PillActiveBorder: Color.FromArgb(186, 197, 216),
             PillAlertHover: Color.FromArgb(254, 243, 199),
-            DisabledBg: Color.FromArgb(244, 245, 248),
-            DisabledFg: Color.FromArgb(148, 155, 169),
-            BadgeChipBg: Color.FromArgb(226, 231, 239),
+            DisabledBg: Color.FromArgb(244, 245, 247),
+            DisabledFg: Color.FromArgb(152, 162, 179),
+            BadgeChipBg: Color.FromArgb(235, 238, 243),
             BadgeChipLuminousBg: Color.FromArgb(46, 255, 255, 255),
-            DefaultGreen: Color.FromArgb(4, 120, 87),            // #047857 (5.4:1)
-            Live: Color.FromArgb(5, 150, 105),                   // #059669
-            LiveBg: Color.FromArgb(236, 253, 245),               // #ECFDF5
-            LiveBorder: Color.FromArgb(167, 243, 208),           // #A7F3D0
-            Warn: Color.FromArgb(180, 83, 9),                    // #B45309 (5.0:1)
-            WarnBg: Color.FromArgb(255, 251, 235),               // #FFFBEB
-            WarnBorder: Color.FromArgb(252, 211, 77),            // #FCD34D
-            WarnAlertFg: Color.FromArgb(146, 64, 14),            // #92400E
-            Info: Color.FromArgb(3, 105, 161),                   // #0369A1 (5.9:1)
-            InfoBg: Color.FromArgb(240, 249, 255),               // #F0F9FF
-            InfoBorder: Color.FromArgb(186, 230, 253),           // #BAE6FD
-            Error: Color.FromArgb(220, 38, 38),                  // #DC2626 (4.8:1)
-            ErrorBg: Color.FromArgb(254, 242, 242),              // #FEF2F2
-            ErrorBorder: Color.FromArgb(254, 202, 202),          // #FECACA
-            DangerBg: Color.FromArgb(255, 241, 242),             // #FFF1F2
-            DangerHover: Color.FromArgb(255, 228, 230),          // #FFE4E6
-            DangerBorder: Color.FromArgb(254, 205, 211),         // #FECDD3
+            DefaultGreen: Color.FromArgb(23, 25, 29),              // #17191D restrained (star indicates default)
+            Live: Color.FromArgb(5, 150, 105),                     // #059669
+            LiveBg: Color.FromArgb(236, 253, 245),
+            LiveBorder: Color.FromArgb(167, 243, 208),
+            Warn: Color.FromArgb(180, 83, 9),                      // #B45309
+            WarnBg: Color.FromArgb(255, 251, 235),
+            WarnBorder: Color.FromArgb(252, 211, 77),
+            WarnAlertFg: Color.FromArgb(146, 64, 14),
+            Info: Color.FromArgb(3, 105, 161),                     // #0369A1
+            InfoBg: Color.FromArgb(240, 249, 255),
+            InfoBorder: Color.FromArgb(186, 230, 253),
+            Error: Color.FromArgb(220, 38, 38),                    // #DC2626
+            ErrorBg: Color.FromArgb(254, 242, 242),
+            ErrorBorder: Color.FromArgb(254, 202, 202),
+            DangerBg: Color.FromArgb(255, 241, 242),
+            DangerHover: Color.FromArgb(255, 228, 230),
+            DangerBorder: Color.FromArgb(254, 205, 211),
             DangerBorderHover: Color.FromArgb(251, 164, 175),
-            DangerFg: Color.FromArgb(190, 18, 60),               // #BE123C
-            DangerFgHover: Color.FromArgb(159, 18, 57),          // #9F1239
-            SwitchOffTrack: Color.FromArgb(203, 210, 220),       // #CBD2DC
-            SwitchDisabledTrack: Color.FromArgb(226, 230, 236),
+            DangerFg: Color.FromArgb(190, 18, 60),
+            DangerFgHover: Color.FromArgb(159, 18, 57),
+            SwitchOffTrack: Color.FromArgb(208, 213, 221),
+            SwitchDisabledTrack: Color.FromArgb(226, 229, 233),
             SwitchThumb: Color.White,
-            SwitchDisabledThumb: Color.FromArgb(244, 246, 249),
+            SwitchDisabledThumb: Color.FromArgb(244, 245, 247),
             CheckGlyph: Color.White,
             CheckDisabledBg: Color.FromArgb(110, 200, 166),
-            FocusRing: Color.FromArgb(180, 17, 19, 24)
+            FocusRing: Color.FromArgb(160, 29, 78, 216)
         );
 
         public static ThemeMode Mode { get; private set; } = ThemeMode.Dark;
@@ -469,7 +469,16 @@ namespace AgVerse
             _hasEmbeddedUiFont = loaded.Contains("IBM Plex Sans");
             _hasEmbeddedMonoFont = loaded.Contains("JetBrains Mono");
 
-            if (_hasEmbeddedUiFont)
+            // Prefer native Windows Segoe UI Variable Text (falls back to Segoe UI on Win10, IBM Plex Sans if missing)
+            string nativeUi = ResolveInstalledFont("Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", "");
+            if (!string.IsNullOrEmpty(nativeUi))
+            {
+                _hasEmbeddedUiFont = false;
+                _uiRegularFamily = nativeUi;
+                _uiMediumFamily = ResolveInstalledFont("Segoe UI Variable Text Semibold", "Segoe UI Semibold", nativeUi);
+                _uiSemiBoldFamily = ResolveInstalledFont("Segoe UI Variable Text Semibold", "Segoe UI Semibold", nativeUi);
+            }
+            else if (_hasEmbeddedUiFont)
             {
                 _uiRegularFamily = "IBM Plex Sans";
                 _uiMediumFamily = loaded.Contains("IBM Plex Sans Medm") ? "IBM Plex Sans Medm" : "IBM Plex Sans";
@@ -477,10 +486,9 @@ namespace AgVerse
             }
             else
             {
-                string fb = ResolveInstalledFont("Segoe UI Variable Text", "Segoe UI");
-                _uiRegularFamily = fb;
-                _uiMediumFamily = ResolveInstalledFont("Segoe UI Variable Text Semibold", "Segoe UI Semibold", fb);
-                _uiSemiBoldFamily = ResolveInstalledFont("Segoe UI Semibold", fb);
+                _uiRegularFamily = "Segoe UI";
+                _uiMediumFamily = "Segoe UI Semibold";
+                _uiSemiBoldFamily = "Segoe UI Semibold";
             }
 
             if (_hasEmbeddedMonoFont)
@@ -606,22 +614,111 @@ namespace AgVerse
             }
         }
 
-        /// <summary>Cohesive 6-tier Stitch Take typography scale (matches IBM Plex Sans / JetBrains Mono optical metrics).</summary>
+        /// <summary>Native Windows developer utility typography scale (Segoe UI Variable + JetBrains Mono for identifiers/paths).</summary>
         public static class TypeScale
         {
-            public static Font Hero => CreateUiFont(16.5f, FontWeight.SemiBold);
-            public static Font Title => CreateUiFont(10.25f, FontWeight.SemiBold);
-            public static Font Section => CreateUiFont(9.5f, FontWeight.SemiBold);
-            public static Font Body => CreateUiFont(9.0f, FontWeight.Regular);
-            public static Font BodyMedium => CreateUiFont(9.0f, FontWeight.Medium);
-            public static Font Button => CreateUiFont(8.75f, FontWeight.Medium);
-            public static Font ButtonCta => CreateUiFont(9.0f, FontWeight.SemiBold);
-            public static Font Label => CreateUiFont(8.75f, FontWeight.Medium);
-            public static Font Caption => CreateUiFont(8.25f, FontWeight.Regular);
-            public static Font CaptionMedium => CreateUiFont(8.25f, FontWeight.Medium);
-            public static Font Mono => CreateMonoFont(8.5f, FontWeight.Regular);
-            public static Font MonoMedium => CreateMonoFont(8.5f, FontWeight.Medium);
-            public static Font MonoSmall => CreateMonoFont(8.0f, FontWeight.Regular);
+            public static Font Hero => CreateUiFont(19.5f, FontWeight.SemiBold);      // ~26px / 600
+            public static Font MetricValue => CreateUiFont(13.5f, FontWeight.SemiBold); // ~18px / 600
+            public static Font Title => CreateUiFont(10.5f, FontWeight.SemiBold);     // ~14px / 600
+            public static Font Section => CreateUiFont(10.5f, FontWeight.SemiBold);   // ~14px / 600
+            public static Font Body => CreateUiFont(9.75f, FontWeight.Regular);       // ~13px / 400
+            public static Font BodyMedium => CreateUiFont(9.75f, FontWeight.Medium);  // ~13px / 500
+            public static Font Button => CreateUiFont(9.0f, FontWeight.Medium);       // ~12px / 500
+            public static Font ButtonCta => CreateUiFont(9.0f, FontWeight.SemiBold);  // ~12px / 600
+            public static Font Label => CreateUiFont(9.0f, FontWeight.Regular);       // ~12px / 400
+            public static Font Caption => CreateUiFont(9.0f, FontWeight.Regular);     // ~12px / 400
+            public static Font CaptionMedium => CreateUiFont(9.0f, FontWeight.Medium);// ~12px / 500
+            public static Font Mono => CreateMonoFont(8.75f, FontWeight.Regular);
+            public static Font MonoMedium => CreateMonoFont(8.75f, FontWeight.Medium);
+            public static Font MonoSmall => CreateMonoFont(8.25f, FontWeight.Regular);
+        }
+
+        private static Icon? _cachedAppIcon;
+        private static Bitmap? _cachedAppIconBitmap;
+
+        public static Icon? LoadAppIcon()
+        {
+            if (_cachedAppIcon != null)
+            {
+                try { return (Icon)_cachedAppIcon.Clone(); } catch { _cachedAppIcon = null; }
+            }
+            try
+            {
+                var asm = typeof(GlassTheme).Assembly;
+                var resName = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("icon.ico", StringComparison.OrdinalIgnoreCase));
+                if (resName != null)
+                {
+                    using var stream = asm.GetManifestResourceStream(resName);
+                    if (stream != null)
+                    {
+                        _cachedAppIcon = new Icon(stream);
+                        return (Icon)_cachedAppIcon.Clone();
+                    }
+                }
+            }
+            catch { }
+
+            string[] candidates =
+            {
+                Path.Combine(AntigravityCore.BaseDir, "icon.ico"),
+                Path.Combine(AntigravityCore.BaseDir, "..", "..", "icon.ico"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icon.ico")
+            };
+            foreach (string path in candidates)
+            {
+                if (File.Exists(path))
+                {
+                    try
+                    {
+                        _cachedAppIcon = new Icon(path);
+                        return (Icon)_cachedAppIcon.Clone();
+                    }
+                    catch { }
+                }
+            }
+            return null;
+        }
+
+        public static void DrawAppIcon(Graphics g, Rectangle bounds, Icon? iconOverride = null)
+        {
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            try
+            {
+                if (_cachedAppIconBitmap == null)
+                {
+                    if (_cachedAppIcon == null)
+                    {
+                        using var tmp = LoadAppIcon();
+                        if (tmp != null)
+                        {
+                            using var large = new Icon(tmp, new Size(48, 48));
+                            _cachedAppIconBitmap = large.ToBitmap();
+                        }
+                    }
+                    else
+                    {
+                        using var large = new Icon(_cachedAppIcon, new Size(48, 48));
+                        _cachedAppIconBitmap = large.ToBitmap();
+                    }
+                }
+
+                var prevInterp = g.InterpolationMode;
+                var prevSmooth = g.SmoothingMode;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = SmoothingMode.HighQuality;
+                if (_cachedAppIconBitmap != null)
+                {
+                    g.DrawImage(_cachedAppIconBitmap, bounds);
+                }
+                else if (iconOverride != null)
+                {
+                    using var bmp = iconOverride.ToBitmap();
+                    g.DrawImage(bmp, bounds);
+                }
+                g.InterpolationMode = prevInterp;
+                g.SmoothingMode = prevSmooth;
+            }
+            catch { }
         }
 
         public static int GetStartupDpi(Control? c = null)
@@ -668,11 +765,72 @@ namespace AgVerse
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWA_BORDER_COLOR = 34;
         private const int DWMWCP_ROUND = 2;
         private const int DWMWCP_ROUNDSMALL = 3;
 
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct MARGINS
+        {
+            public int Left;
+            public int Right;
+            public int Top;
+            public int Bottom;
+        }
+
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
+
+        [DllImport("user32.dll")]
+        internal static extern bool ReleaseCapture();
+
+        [DllImport("user32.dll")]
+        internal static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        internal static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        internal static extern bool IsZoomed(IntPtr hWnd);
+
+        internal const int WM_NCCALCSIZE = 0x0083;
+        internal const int WM_NCHITTEST = 0x0084;
+        internal const int WM_NCLBUTTONDOWN = 0x00A1;
+        internal const int WM_MOUSEMOVE = 0x0200;
+        internal const int WM_LBUTTONDOWN = 0x0201;
+        internal const int HTCAPTION = 2;
+        internal const int HTLEFT = 10;
+        internal const int HTRIGHT = 11;
+        internal const int HTTOP = 12;
+        internal const int HTTOPLEFT = 13;
+        internal const int HTTOPRIGHT = 14;
+        internal const int HTBOTTOM = 15;
+        internal const int HTBOTTOMLEFT = 16;
+        internal const int HTBOTTOMRIGHT = 17;
+        internal const uint SWP_NOSIZE = 0x0001;
+        internal const uint SWP_NOMOVE = 0x0002;
+        internal const uint SWP_NOZORDER = 0x0004;
+        internal const uint SWP_NOACTIVATE = 0x0010;
+        internal const uint SWP_FRAMECHANGED = 0x0020;
+
+        internal static bool IsWindows11OrLater => Environment.OSVersion.Version.Build >= 22000;
+
+        private static int ColorToColorRef(Color c) => c.R | (c.G << 8) | (c.B << 16);
+
+        public static Color ResolveOpaqueParentBackColor(Control? control)
+        {
+            var cur = control?.Parent;
+            while (cur != null)
+            {
+                if (cur.BackColor != Color.Transparent && cur.BackColor.A == 255)
+                    return cur.BackColor;
+                cur = cur.Parent;
+            }
+            return Shell;
+        }
 
         internal static void ApplyRoundedWindowCorners(IntPtr hwnd, bool small = true)
         {
@@ -683,6 +841,53 @@ namespace AgVerse
                 DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
             }
             catch { }
+        }
+
+        internal static void ApplyFramelessWindowFrame(Form form)
+        {
+            if (form == null || !form.IsHandleCreated) return;
+            try
+            {
+                ApplyRoundedWindowCorners(form.Handle, small: false);
+                UpdateTitleBarNow(form);
+                var margins = new MARGINS { Left = 0, Right = 0, Top = 0, Bottom = 1 };
+                DwmExtendFrameIntoClientArea(form.Handle, ref margins);
+                SetWindowPos(form.Handle, IntPtr.Zero, 0, 0, 0, 0,
+                    SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            catch { }
+        }
+
+        public static void AttachHeaderDrag(Control control, Form targetForm)
+        {
+            if (control == null || targetForm == null) return;
+            control.MouseDown += (_, e) =>
+            {
+                if (e.Button != MouseButtons.Left || e.Clicks > 1) return;
+                if (targetForm.WindowState == FormWindowState.Normal)
+                {
+                    Point formPt = targetForm.PointToClient(control.PointToScreen(e.Location));
+                    int edge = Dpi(targetForm, 4);
+                    if (formPt.Y <= edge)
+                    {
+                        int ht = HTTOP;
+                        if (formPt.X <= Dpi(targetForm, 10)) ht = HTTOPLEFT;
+                        else if (formPt.X >= targetForm.ClientSize.Width - Dpi(targetForm, 10)) ht = HTTOPRIGHT;
+                        ReleaseCapture();
+                        SendMessage(targetForm.Handle, WM_NCLBUTTONDOWN, new IntPtr(ht), IntPtr.Zero);
+                        return;
+                    }
+                }
+                ReleaseCapture();
+                SendMessage(targetForm.Handle, WM_NCLBUTTONDOWN, new IntPtr(HTCAPTION), IntPtr.Zero);
+            };
+            control.DoubleClick += (_, _) =>
+            {
+                if (!targetForm.MaximizeBox) return;
+                targetForm.WindowState = targetForm.WindowState == FormWindowState.Maximized
+                    ? FormWindowState.Normal
+                    : FormWindowState.Maximized;
+            };
         }
 
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
@@ -698,6 +903,11 @@ namespace AgVerse
                 if (hr != 0)
                 {
                     DwmSetWindowAttribute(form.Handle, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref useDark, sizeof(int));
+                }
+                if (form is GlassForm)
+                {
+                    int borderColor = ColorToColorRef(Border);
+                    DwmSetWindowAttribute(form.Handle, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
                 }
             }
             catch { }
@@ -1298,8 +1508,7 @@ namespace AgVerse
             var g = pevent.Graphics;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Color parentBg = Parent?.BackColor ?? GlassTheme.Shell;
-            if (parentBg == Color.Transparent) parentBg = GlassTheme.Shell;
+            Color parentBg = GlassTheme.ResolveOpaqueParentBackColor(this);
             // Clear BEFORE enabling AntiAlias so (0,y)/(x,0) never blend with stale pixels (prevents L-shaped seam)
             g.SmoothingMode = SmoothingMode.None;
             g.Clear(parentBg);
@@ -1501,8 +1710,7 @@ namespace AgVerse
         {
             var g = e.Graphics;
 
-            Color parentBg = Parent?.BackColor ?? GlassTheme.Shell;
-            if (parentBg == Color.Transparent) parentBg = GlassTheme.Shell;
+            Color parentBg = GlassTheme.ResolveOpaqueParentBackColor(this);
             g.SmoothingMode = SmoothingMode.None;
             g.Clear(parentBg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -1659,8 +1867,7 @@ namespace AgVerse
             var g = e.Graphics;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Color parentBg = Parent?.BackColor ?? GlassTheme.Shell;
-            if (parentBg == Color.Transparent) parentBg = GlassTheme.Shell;
+            Color parentBg = GlassTheme.ResolveOpaqueParentBackColor(this);
             g.SmoothingMode = SmoothingMode.None;
             g.Clear(parentBg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -1996,8 +2203,7 @@ namespace AgVerse
         {
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Color parentBg = Parent?.BackColor ?? GlassTheme.Shell;
-            if (parentBg == Color.Transparent) parentBg = GlassTheme.Shell;
+            Color parentBg = GlassTheme.ResolveOpaqueParentBackColor(this);
             g.SmoothingMode = SmoothingMode.None;
             g.Clear(parentBg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -2368,8 +2574,7 @@ namespace AgVerse
         {
             var g = e.Graphics;
 
-            Color parentBg = Parent?.BackColor ?? GlassTheme.Shell;
-            if (parentBg == Color.Transparent) parentBg = GlassTheme.Shell;
+            Color parentBg = GlassTheme.ResolveOpaqueParentBackColor(this);
             g.SmoothingMode = SmoothingMode.None;
             g.Clear(parentBg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -2861,6 +3066,553 @@ namespace AgVerse
                 path.CloseFigure();
                 ig.DrawPath(pen, path);
             });
+        }
+
+        public static void PlayCircle(Graphics g, Rectangle b, Color c)
+        {
+            DrawSupersampled24(g, b, c, 2.0f, (ig, pen) =>
+            {
+                ig.DrawEllipse(pen, 2.5f, 2.5f, 19f, 19f);
+                var pts = new[]
+                {
+                    new PointF(10f, 8.2f),
+                    new PointF(16f, 12f),
+                    new PointF(10f, 15.8f)
+                };
+                ig.DrawPolygon(pen, pts);
+            });
+        }
+
+        public static void Upload(Graphics g, Rectangle b, Color c)
+        {
+            DrawSupersampled24(g, b, c, 2.0f, (ig, pen) =>
+            {
+                ig.DrawLine(pen, 12f, 15f, 12f, 3.5f);
+                ig.DrawLines(pen, new[] { new PointF(7.2f, 8.2f), new PointF(12f, 3.4f), new PointF(16.8f, 8.2f) });
+                ig.DrawLines(pen, new[] { new PointF(3.5f, 15f), new PointF(3.5f, 19.5f), new PointF(20.5f, 19.5f), new PointF(20.5f, 15f) });
+            });
+        }
+
+        public static void Download(Graphics g, Rectangle b, Color c)
+        {
+            DrawSupersampled24(g, b, c, 2.0f, (ig, pen) =>
+            {
+                ig.DrawLine(pen, 12f, 3.5f, 12f, 15f);
+                ig.DrawLines(pen, new[] { new PointF(7.2f, 10.2f), new PointF(12f, 15f), new PointF(16.8f, 10.2f) });
+                ig.DrawLines(pen, new[] { new PointF(3.5f, 15f), new PointF(3.5f, 19.5f), new PointF(20.5f, 19.5f), new PointF(20.5f, 15f) });
+            });
+        }
+
+        public static void Folder(Graphics g, Rectangle b, Color c)
+        {
+            DrawSupersampled24(g, b, c, 1.9f, (ig, pen) =>
+            {
+                ig.DrawLines(pen, new[]
+                {
+                    new PointF(3f, 6.5f),
+                    new PointF(9.5f, 6.5f),
+                    new PointF(11.5f, 9f),
+                    new PointF(21f, 9f),
+                    new PointF(21f, 18.5f),
+                    new PointF(3f, 18.5f),
+                    new PointF(3f, 6.5f)
+                });
+            });
+        }
+
+        public static void Settings(Graphics g, Rectangle b, Color c)
+        {
+            DrawSupersampled24(g, b, c, 1.9f, (ig, pen) =>
+            {
+                ig.DrawEllipse(pen, 8.8f, 8.8f, 6.4f, 6.4f);
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4.0;
+                    float cos = (float)Math.Cos(a);
+                    float sin = (float)Math.Sin(a);
+                    ig.DrawLine(pen, 12f + cos * 6.9f, 12f + sin * 6.9f, 12f + cos * 9.5f, 12f + sin * 9.5f);
+                }
+                ig.DrawEllipse(pen, 5.2f, 5.2f, 13.6f, 13.6f);
+            });
+        }
+
+        public static void MoreHorizontal(Graphics g, Rectangle b, Color c)
+        {
+            var prev = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float r = Math.Max(1.3f, b.Width * 0.085f);
+            float cy = b.Y + b.Height / 2f;
+            float cx = b.X + b.Width / 2f;
+            float step = b.Width * 0.30f;
+            using var brush = new SolidBrush(c);
+            g.FillEllipse(brush, cx - step - r, cy - r, r * 2, r * 2);
+            g.FillEllipse(brush, cx - r, cy - r, r * 2, r * 2);
+            g.FillEllipse(brush, cx + step - r, cy - r, r * 2, r * 2);
+            g.SmoothingMode = prev;
+        }
+    }
+
+    public class GlassForm : Form, IMessageFilter
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NCCALCSIZE_PARAMS
+        {
+            public RECT rgrc0;
+            public RECT rgrc1;
+            public RECT rgrc2;
+            public IntPtr lppos;
+        }
+
+        private bool _filterAdded;
+
+        public GlassForm()
+        {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = true;
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            GlassTheme.ApplyFramelessWindowFrame(this);
+            if (!_filterAdded)
+            {
+                Application.AddMessageFilter(this);
+                _filterAdded = true;
+            }
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            if (_filterAdded)
+            {
+                Application.RemoveMessageFilter(this);
+                _filterAdded = false;
+            }
+            base.OnHandleDestroyed(e);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (IsHandleCreated)
+            {
+                GlassTheme.ApplyRoundedWindowCorners(Handle, small: false);
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == GlassTheme.WM_NCCALCSIZE && m.WParam != IntPtr.Zero)
+            {
+                if (IsHandleCreated && GlassTheme.IsZoomed(Handle))
+                {
+                    var ncp = Marshal.PtrToStructure<NCCALCSIZE_PARAMS>(m.LParam);
+                    var wa = Screen.FromHandle(Handle).WorkingArea;
+                    ncp.rgrc0 = new RECT { Left = wa.Left, Top = wa.Top, Right = wa.Right, Bottom = wa.Bottom };
+                    Marshal.StructureToPtr(ncp, m.LParam, false);
+                }
+                m.Result = IntPtr.Zero;
+                return;
+            }
+
+            if (m.Msg == GlassTheme.WM_NCHITTEST)
+            {
+                base.WndProc(ref m);
+                if (WindowState == FormWindowState.Normal)
+                {
+                    int hit = HitTestResizeEdge(Cursor.Position);
+                    if (hit != 0)
+                    {
+                        m.Result = new IntPtr(hit);
+                        return;
+                    }
+                }
+                return;
+            }
+
+            base.WndProc(ref m);
+        }
+
+        private int HitTestResizeEdge(Point screenPt)
+        {
+            if (WindowState != FormWindowState.Normal || !Visible) return 0;
+            Point pt = PointToClient(screenPt);
+            int w = ClientSize.Width;
+            int h = ClientSize.Height;
+            int grip = GlassTheme.Dpi(this, 5);
+            int corner = GlassTheme.Dpi(this, 10);
+
+            bool left = pt.X >= 0 && pt.X < grip;
+            bool right = pt.X <= w && pt.X >= w - grip;
+            bool top = pt.Y >= 0 && pt.Y < grip;
+            bool bottom = pt.Y <= h && pt.Y >= h - grip;
+
+            if (top && pt.X < corner) return GlassTheme.HTTOPLEFT;
+            if (top && pt.X >= w - corner) return GlassTheme.HTTOPRIGHT;
+            if (bottom && pt.X < corner) return GlassTheme.HTBOTTOMLEFT;
+            if (bottom && pt.X >= w - corner) return GlassTheme.HTBOTTOMRIGHT;
+            if (left) return GlassTheme.HTLEFT;
+            if (right) return GlassTheme.HTRIGHT;
+            if (top) return GlassTheme.HTTOP;
+            if (bottom) return GlassTheme.HTBOTTOM;
+            return 0;
+        }
+
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (m.Msg != GlassTheme.WM_MOUSEMOVE && m.Msg != GlassTheme.WM_LBUTTONDOWN)
+                return false;
+            if (!IsHandleCreated || !Visible || WindowState != FormWindowState.Normal)
+                return false;
+            if (Form.ActiveForm != this)
+                return false;
+
+            var target = Control.FromHandle(m.HWnd);
+            if (target == null || target == this || target.FindForm() != this)
+                return false;
+
+            int hit = HitTestResizeEdge(Cursor.Position);
+            if (hit == 0)
+                return false;
+
+            if (m.Msg == GlassTheme.WM_MOUSEMOVE)
+            {
+                Cursor.Current = hit switch
+                {
+                    GlassTheme.HTLEFT or GlassTheme.HTRIGHT => Cursors.SizeWE,
+                    GlassTheme.HTTOP or GlassTheme.HTBOTTOM => Cursors.SizeNS,
+                    GlassTheme.HTTOPLEFT or GlassTheme.HTBOTTOMRIGHT => Cursors.SizeNWSE,
+                    GlassTheme.HTTOPRIGHT or GlassTheme.HTBOTTOMLEFT => Cursors.SizeNESW,
+                    _ => Cursors.Default
+                };
+                return false;
+            }
+
+            // Do not hijack clicks on caption buttons outside the very top 2px edge
+            if (target is GlassWindowControls)
+            {
+                Point local = PointToClient(Cursor.Position);
+                if (local.Y >= GlassTheme.Dpi(this, 2))
+                    return false;
+            }
+
+            GlassTheme.ReleaseCapture();
+            GlassTheme.SendMessage(Handle, GlassTheme.WM_NCLBUTTONDOWN, new IntPtr(hit), IntPtr.Zero);
+            return true;
+        }
+    }
+
+    public sealed class GlassWindowControls : Control
+    {
+        private readonly Form _targetForm;
+        private readonly ToolTip _toolTip = new();
+        private int _hoveredIndex = -1; // 0=min, 1=max, 2=close
+        private int _pressedIndex = -1;
+        private bool _showMaximize = true;
+        private bool _drawBottomHairline = true;
+        private string? _lastTipKey;
+
+        public GlassWindowControls(Form targetForm)
+        {
+            _targetForm = targetForm ?? throw new ArgumentNullException(nameof(targetForm));
+
+            SetStyle(
+                ControlStyles.UserPaint |
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.ResizeRedraw,
+                true);
+
+            AccessibleName = "Window Controls";
+            AccessibleRole = AccessibleRole.ToolBar;
+            BackColor = GlassTheme.Shell;
+            ForeColor = GlassTheme.TextMid;
+            Cursor = Cursors.Default;
+            TabStop = false;
+            UpdatePreferredWidth();
+
+            _targetForm.Resize += OnTargetFormResize;
+            _targetForm.Disposed += (_, _) => _targetForm.Resize -= OnTargetFormResize;
+        }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool ShowMaximizeButton
+        {
+            get => _showMaximize;
+            set
+            {
+                if (_showMaximize != value)
+                {
+                    _showMaximize = value;
+                    UpdatePreferredWidth();
+                    Invalidate();
+                }
+            }
+        }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool DrawBottomHairline
+        {
+            get => _drawBottomHairline;
+            set
+            {
+                if (_drawBottomHairline != value)
+                {
+                    _drawBottomHairline = value;
+                    Invalidate();
+                }
+            }
+        }
+
+        private int ButtonWidth => GlassTheme.Dpi(this, 38);
+
+        private void UpdatePreferredWidth()
+        {
+            int count = _showMaximize ? 3 : 2;
+            Width = ButtonWidth * count;
+        }
+
+        private void OnTargetFormResize(object? sender, EventArgs e) => Invalidate();
+
+        private int HitButton(Point pt)
+        {
+            if (pt.Y < 0 || pt.Y >= Height || pt.X < 0 || pt.X >= Width) return -1;
+            int idx = pt.X / ButtonWidth;
+            if (!_showMaximize)
+                return idx == 0 ? 0 : (idx == 1 ? 2 : -1);
+            return idx is >= 0 and <= 2 ? idx : -1;
+        }
+
+        private Rectangle GetButtonRect(int logicalIndex)
+        {
+            int col = _showMaximize ? logicalIndex : (logicalIndex == 2 ? 1 : 0);
+            int w = ButtonWidth;
+            int rightAdjust = (logicalIndex == 2) ? (Width - (col + 1) * w) : 0;
+            return new Rectangle(col * w, 0, w + rightAdjust, Height);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int hit = HitButton(e.Location);
+            if (hit != _hoveredIndex)
+            {
+                _hoveredIndex = hit;
+                string? tip = hit switch
+                {
+                    0 => "Minimize",
+                    1 => _targetForm.WindowState == FormWindowState.Maximized ? "Restore" : "Maximize",
+                    2 => "Close",
+                    _ => null
+                };
+                if (_lastTipKey != tip)
+                {
+                    _lastTipKey = tip;
+                    _toolTip.SetToolTip(this, tip ?? "");
+                }
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hoveredIndex != -1 || _pressedIndex != -1)
+            {
+                _hoveredIndex = -1;
+                _pressedIndex = -1;
+                _lastTipKey = null;
+                _toolTip.SetToolTip(this, "");
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            _pressedIndex = HitButton(e.Location);
+            Invalidate();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button != MouseButtons.Left) return;
+            int clicked = HitButton(e.Location);
+            int pressed = _pressedIndex;
+            _pressedIndex = -1;
+            Invalidate();
+
+            if (clicked >= 0 && clicked == pressed)
+            {
+                InvokeCaptionAction(clicked);
+            }
+        }
+
+        public void InvokeCaptionAction(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    _targetForm.WindowState = FormWindowState.Minimized;
+                    break;
+                case 1:
+                    if (_showMaximize && _targetForm.MaximizeBox)
+                    {
+                        _targetForm.WindowState = _targetForm.WindowState == FormWindowState.Maximized
+                            ? FormWindowState.Normal
+                            : FormWindowState.Maximized;
+                    }
+                    break;
+                case 2:
+                    _targetForm.Close();
+                    break;
+            }
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs pevent) { }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Color bg = GlassTheme.ResolveOpaqueParentBackColor(this);
+            g.SmoothingMode = SmoothingMode.None;
+            g.Clear(bg);
+
+            int[] buttons = _showMaximize ? new[] { 0, 1, 2 } : new[] { 0, 2 };
+            bool isMaximized = _targetForm.WindowState == FormWindowState.Maximized;
+            float closeTopRightRadius = isMaximized ? 0f : GlassTheme.Dpi(this, 7);
+
+            foreach (int idx in buttons)
+            {
+                var r = GetButtonRect(idx);
+                bool hot = _hoveredIndex == idx;
+                bool down = _pressedIndex == idx;
+
+                Color btnBg = Color.Transparent;
+                Color glyphColor = hot ? GlassTheme.TextHi : GlassTheme.TextMid;
+
+                if (idx == 2)
+                {
+                    if (down)
+                    {
+                        btnBg = Color.FromArgb(196, 43, 28);
+                        glyphColor = Color.White;
+                    }
+                    else if (hot)
+                    {
+                        btnBg = Color.FromArgb(232, 17, 35);
+                        glyphColor = Color.White;
+                    }
+                }
+                else if (down)
+                {
+                    btnBg = GlassTheme.IsDark ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(28, 17, 19, 24);
+                }
+                else if (hot)
+                {
+                    btnBg = GlassTheme.IsDark ? Color.FromArgb(28, 255, 255, 255) : Color.FromArgb(18, 17, 19, 24);
+                }
+
+                if (btnBg != Color.Transparent)
+                {
+                    if (idx == 2 && closeTopRightRadius > 0f)
+                    {
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        using var path = CreateTopRightRoundedRect(r, closeTopRightRadius);
+                        using var fill = new SolidBrush(btnBg);
+                        g.FillPath(fill, path);
+                    }
+                    else
+                    {
+                        g.SmoothingMode = SmoothingMode.None;
+                        using var fill = new SolidBrush(btnBg);
+                        g.FillRectangle(fill, r);
+                    }
+                }
+
+                int cx = r.X + r.Width / 2;
+                int cy = r.Y + r.Height / 2;
+                int s = GlassTheme.Dpi(this, 10);
+                int half = s / 2;
+                float stroke = Math.Max(1.0f, GlassTheme.Dpi(this, 10) / 9.0f);
+
+                if (idx == 0)
+                {
+                    // Minimize line
+                    g.SmoothingMode = SmoothingMode.None;
+                    using var pen = new Pen(glyphColor, stroke);
+                    g.DrawLine(pen, cx - half, cy, cx + half, cy);
+                }
+                else if (idx == 1)
+                {
+                    g.SmoothingMode = SmoothingMode.None;
+                    using var pen = new Pen(glyphColor, stroke);
+                    if (isMaximized)
+                    {
+                        int off = Math.Max(2, GlassTheme.Dpi(this, 2));
+                        int sq = s - off;
+                        g.DrawRectangle(pen, cx - half, cy - half + off, sq, sq);
+                        g.DrawLine(pen, cx - half + off, cy - half, cx + half, cy - half);
+                        g.DrawLine(pen, cx + half, cy - half, cx + half, cy + half - off);
+                    }
+                    else
+                    {
+                        g.DrawRectangle(pen, cx - half, cy - half, s, s);
+                    }
+                }
+                else if (idx == 2)
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    using var pen = new Pen(glyphColor, stroke * 1.05f)
+                    {
+                        StartCap = LineCap.Round,
+                        EndCap = LineCap.Round
+                    };
+                    g.DrawLine(pen, cx - half, cy - half, cx + half, cy + half);
+                    g.DrawLine(pen, cx + half, cy - half, cx - half, cy + half);
+                }
+            }
+
+            if (_drawBottomHairline)
+            {
+                g.SmoothingMode = SmoothingMode.None;
+                using var hairPen = new Pen(GlassTheme.Hairline, 1f);
+                g.DrawLine(hairPen, 0, Height - 1, Width, Height - 1);
+            }
+        }
+
+        private static GraphicsPath CreateTopRightRoundedRect(Rectangle r, float radius)
+        {
+            float d = radius * 2f;
+            var path = new GraphicsPath();
+            path.AddLine(r.Left, r.Top, r.Right - radius, r.Top);
+            path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+            path.AddLine(r.Right, r.Top + radius, r.Right, r.Bottom);
+            path.AddLine(r.Right, r.Bottom, r.Left, r.Bottom);
+            path.CloseFigure();
+            return path;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _toolTip.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }

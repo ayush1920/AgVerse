@@ -88,26 +88,25 @@ namespace AgVerse.Tests
                     AssertAllVisibleControlsHaveValidBounds(form);
                 }
 
-                // Keep PC awake helper text visible
-                var lblKeepAwakeSub = GetField<Label>(form, "_lblKeepAwakeSub");
-                Assert.True(lblKeepAwakeSub.Visible);
-                Assert.False(string.IsNullOrWhiteSpace(lblKeepAwakeSub.Text));
-
+                // Keep PC awake toggle persists (helper text moved to tooltip)
                 var swKeepAwake = GetField<GlassToggleSwitch>(form, "_swKeepAwake");
                 bool beforeAwake = swKeepAwake.Checked;
                 swKeepAwake.Checked = !beforeAwake;
                 Assert.Equal(!beforeAwake, AntigravityCore.GetRcKeepAwakeConfig());
                 swKeepAwake.Checked = beforeAwake;
 
-                // Turbo = full access conditional warning
+                // Permission consequence note stays visible; highlights warning color on Turbo
                 var cbPerm = GetField<GlassComboBox>(form, "_cbPermissionPreset");
-                var lblTurboWarn = GetField<Label>(form, "_lblTurboWarn");
+                var lblResetNote = GetField<Label>(form, "_lblPermResetNote");
                 cbPerm.SelectedIndex = 0;
-                Assert.True(lblTurboWarn.Visible);
+                Assert.True(lblResetNote.Visible);
+                Assert.Equal(GlassTheme.Warn, lblResetNote.ForeColor);
                 cbPerm.SelectedIndex = 1;
-                Assert.False(lblTurboWarn.Visible);
+                Assert.True(lblResetNote.Visible);
+                Assert.Equal(GlassTheme.TextLo, lblResetNote.ForeColor);
                 cbPerm.SelectedIndex = 2;
-                Assert.False(lblTurboWarn.Visible);
+                Assert.True(lblResetNote.Visible);
+                Assert.Equal(GlassTheme.TextLo, lblResetNote.ForeColor);
 
                 // Expanded 8-item profile context menu + Tray menu items
                 var ctxMenu = GetField<ContextMenuStrip>(form, "_profileContextMenu");
@@ -166,19 +165,10 @@ namespace AgVerse.Tests
                 Application.DoEvents();
 
                 var playlist = GetField<MainForm.ProfilePlaylistControl>(form, "_playlist");
-                var btnSort = GetField<GlassButton>(form, "_btnSortMode");
                 var txtFilter = GetField<GlassTextBox>(form, "_txtFilter");
 
-                // 1. Toggle Priority <-> A-Z
-                Assert.Equal(Localization.T("sort_priority"), btnSort.Text);
-                btnSort.PerformClick();
-                Assert.Equal("alpha", AntigravityCore.GetProfileSortMode());
-                Assert.Equal(Localization.T("sort_alpha"), btnSort.Text);
-                var alphaNames = GetField<List<MainForm.PlaylistItemData>>(playlist, "_items").Select(i => i.Name).ToArray();
-                Assert.Equal(new[] { "Client-A", "Personal", "Work" }, alphaNames);
-
-                btnSort.PerformClick();
-                Assert.Equal("priority", AntigravityCore.GetProfileSortMode());
+                // 1. Default priority order (numbered rows communicate order; Priority toggle button removed)
+                Assert.Null(form.GetType().GetField("_btnSortMode", BindingFlags.NonPublic | BindingFlags.Instance));
                 var prioNames = GetField<List<MainForm.PlaylistItemData>>(playlist, "_items").Select(i => i.Name).ToArray();
                 Assert.Equal(new[] { "Personal", "Work", "Client-A" }, prioNames);
 
@@ -193,7 +183,7 @@ namespace AgVerse.Tests
                 // 3. Active filter locks priority reordering
                 txtFilter.Text = "Work";
                 Application.DoEvents();
-                Assert.Equal(Localization.T("tip_reorder_filtered"), GetField<Label>(form, "_lblPriorityHint").Text);
+                Assert.False(GetField<bool>(playlist, "_reorderAllowed"));
                 InvokeKeyDown(playlist, Keys.Alt | Keys.Up);
                 Assert.Equal(new[] { "Personal", "Work", "Client-A" }, AntigravityCore.GetProfilePriorityOrder());
                 txtFilter.Text = "";
@@ -430,9 +420,9 @@ namespace AgVerse.Tests
                 };
                 var buttonFields = new[]
                 {
-                    "_btnSyncRefresh", "_btnRefreshRc", "_btnSortMode", "_btnSetDefault",
+                    "_btnSyncRefresh", "_btnSetDefault",
                     "_btnLaunch", "_btnRcToggle", "_btnManageProjects", "_btnRefreshToken",
-                    "_btnShortcut", "_btnDelete", "_btnRemoteControl", "_btnExportToken", "_btnImportToken",
+                    "_btnShortcut", "_btnRemoteControl", "_btnExportToken", "_btnImportToken",
                     "_btnRenameSave", "_btnRenameCancel"
                 };
 
@@ -475,19 +465,20 @@ namespace AgVerse.Tests
                             InvokeMethod(form, "CancelInlineRename");
                             Application.DoEvents();
 
-                            // 3. Token Vault subtitle & button group fit without vertical clipping, overflow, or GrowOnly height bloat
+                            // 3. Session tokens row, RC metrics, and CTA row fit without clipping or overlap
                             var pnlTokens = GetField<Panel>(form, "_pnlTokensRow");
-                            var tokMeta = GetField<FlowLayoutPanel>(form, "_tokenMetaPanel");
+                            var lblTok = GetField<Label>(form, "_lblTokenVault");
                             var tokBtns = GetField<FlowLayoutPanel>(form, "_tokenBtnGroup");
                             var btnImportTok = GetField<GlassButton>(form, "_btnImportToken");
-                            var lblTokSub = GetField<Label>(form, "_lblTokenVaultSub");
-                            Assert.True(lblTokSub.Bottom <= tokMeta.ClientSize.Height, $"[{langName} @{sz}] _lblTokenVaultSub clipped in _tokenMetaPanel: {lblTokSub.Bounds} vs {tokMeta.ClientSize}");
-                            Assert.True(tokMeta.Bottom <= pnlTokens.ClientSize.Height, $"[{langName} @{sz}] _tokenMetaPanel clipped in _pnlTokensRow: {tokMeta.Bounds} vs {pnlTokens.ClientSize}");
+                            Assert.True(lblTok.Bottom <= pnlTokens.ClientSize.Height, $"[{langName} @{sz}] _lblTokenVault clipped in _pnlTokensRow");
                             Assert.True(tokBtns.Right <= pnlTokens.ClientSize.Width, $"[{langName} @{sz}] _tokenBtnGroup overflows right edge: {tokBtns.Bounds} vs {pnlTokens.ClientSize}");
                             Assert.True(tokBtns.Bottom <= pnlTokens.ClientSize.Height, $"[{langName} @{sz}] _tokenBtnGroup overflows bottom: {tokBtns.Bounds} vs {pnlTokens.ClientSize}");
                             Assert.True(btnImportTok.Right <= tokBtns.ClientSize.Width, $"[{langName} @{sz}] _btnImportToken clipped in _tokenBtnGroup: {btnImportTok.Bounds} vs {tokBtns.ClientSize}");
                             Assert.True(tokBtns.Height <= GlassTheme.Dpi(form, 32), $"[{langName} @{sz}] _tokenBtnGroup bloated height {tokBtns.Height}px (GrowOnly regression)");
-                            Assert.True(pnlTokens.Height <= Math.Max(tokMeta.Bottom, tokBtns.Bottom) + GlassTheme.Dpi(form, 6), $"[{langName} @{sz}] _pnlTokensRow has excessive dead height {pnlTokens.Height}px");
+
+                            var rcRow = GetField<Panel>(form, "_rcMetricRow");
+                            var btnRc = GetField<GlassButton>(form, "_btnRemoteControl");
+                            Assert.True(btnRc.Right <= rcRow.ClientSize.Width, $"[{langName} @{sz}] _btnRemoteControl overflows _rcMetricRow");
 
                             // 4. Secondary CTA row and Zone 3 labels do not clip
                             var secRow = GetField<Panel>(form, "_secondaryCtaRow");
@@ -495,11 +486,11 @@ namespace AgVerse.Tests
                             Assert.True(btnDel.Bottom <= secRow.ClientSize.Height, $"[{langName} @{sz}] _btnDelete clipped vertically in _secondaryCtaRow");
 
                             var verboseCell = GetField<Panel>(form, "_verboseCell");
-                            var verboseText = GetField<Panel>(form, "_verboseText");
+                            var lblVerbose = GetField<Label>(form, "_lblVerboseTitle");
                             var quotaCell = GetField<Panel>(form, "_quotaCell");
-                            var quotaText = GetField<Panel>(form, "_quotaText");
-                            Assert.True(verboseText.Bottom <= verboseCell.ClientSize.Height, $"[{langName} @{sz}] _verboseText clipped");
-                            Assert.True(quotaText.Bottom <= quotaCell.ClientSize.Height, $"[{langName} @{sz}] _quotaText clipped");
+                            var lblQuota = GetField<Label>(form, "_lblQuotaTitle");
+                            Assert.True(lblVerbose.Bottom <= verboseCell.ClientSize.Height, $"[{langName} @{sz}] _lblVerboseTitle clipped");
+                            Assert.True(lblQuota.Bottom <= quotaCell.ClientSize.Height, $"[{langName} @{sz}] _lblQuotaTitle clipped");
 
                             // 5. All localized buttons have enough width to avoid text truncation
                             foreach (string fname in buttonFields)
@@ -670,6 +661,107 @@ namespace AgVerse.Tests
                     Assert.Equal(GlassTheme.DarkPalette.Shell, main.BackColor);
                     Assert.Equal(GlassTheme.DarkPalette.Shell, rc.BackColor);
                     Assert.Equal(GlassTheme.DarkPalette.Shell, pm.BackColor);
+                });
+            }
+            finally
+            {
+                GlassTheme.SetMode(ThemeMode.Dark);
+            }
+        }
+
+        [Fact]
+        public void FramelessChrome_PersistentSidebarWidth_PriorityButtonBg_AndNoRowArrows()
+        {
+            using var sandbox = new TestSandbox();
+            sandbox.CreateSyntheticProfile("Personal", "personal@example.com", expired: false, rcEnabled: true, rcHostname: "workstation-personal");
+            sandbox.CreateSyntheticProfile("Work", "work@example.com");
+            sandbox.CreateSyntheticProject("proj-1", "Project Alpha");
+            AntigravityCore.SyncAllProfiles();
+
+            // Sidebar width default & clamping
+            Assert.Equal(316, AntigravityCore.GetSidebarWidth());
+            AntigravityCore.SetSidebarWidth(120);
+            Assert.Equal(240, AntigravityCore.GetSidebarWidth());
+            AntigravityCore.SetSidebarWidth(900);
+            Assert.Equal(520, AntigravityCore.GetSidebarWidth());
+            AntigravityCore.SetSidebarWidth(380);
+            Assert.Equal(380, AntigravityCore.GetSidebarWidth());
+
+            // ProfilePlaylistControl no longer exposes row up/down arrow rects
+            Assert.Null(typeof(MainForm.ProfilePlaylistControl).GetMethod("GetArrowRects", BindingFlags.NonPublic | BindingFlags.Instance));
+
+            try
+            {
+                StaTestRunner.Run(() =>
+                {
+                    using var main = new MainForm();
+                    using var rc = new RemoteControlForm();
+                    using var pm = new ProjectsManagerForm("Personal");
+                    main.Show();
+                    rc.Show();
+                    pm.Show();
+                    Application.DoEvents();
+
+                    // All 3 windows are frameless GlassForm with custom GlassWindowControls
+                    Assert.IsAssignableFrom<GlassForm>(main);
+                    Assert.IsAssignableFrom<GlassForm>(rc);
+                    Assert.IsAssignableFrom<GlassForm>(pm);
+
+                    var wcMain = FindControlByName<GlassWindowControls>(main, "windowControlsMain");
+                    var wcRc = FindControlByName<GlassWindowControls>(rc, "windowControlsRc");
+                    var wcPm = FindControlByName<GlassWindowControls>(pm, "windowControlsPm");
+                    Assert.NotNull(wcMain);
+                    Assert.NotNull(wcRc);
+                    Assert.NotNull(wcPm);
+                    Assert.True(wcMain!.ShowMaximizeButton);
+                    Assert.True(wcRc!.ShowMaximizeButton);
+                    Assert.True(wcPm!.ShowMaximizeButton);
+
+                    // Sidebar restores saved 380 logical px width in two-pane mode & shows splitter
+                    var sidebar = GetField<Panel>(main, "_sidebarPanel");
+                    var splitter = GetField<Panel>(main, "_sidebarSplitter");
+                    int expectedW = GlassTheme.Dpi(main, 380);
+                    Assert.True(splitter.Visible);
+                    Assert.Equal(expectedW, sidebar.Width);
+
+                    // Narrow stacked mode hides splitter
+                    main.Size = new Size(GlassTheme.Dpi(main, 580), GlassTheme.Dpi(main, 756));
+                    Application.DoEvents();
+                    Assert.False(splitter.Visible);
+
+                    // Back to two-pane restores persisted width
+                    main.Size = new Size(GlassTheme.Dpi(main, 1060), GlassTheme.Dpi(main, 680));
+                    Application.DoEvents();
+                    Assert.True(splitter.Visible);
+                    Assert.Equal(expectedW, sidebar.Width);
+
+                    // Sidebar icon buttons resolve GlassTheme.Sidebar (NOT Shell) in Dark & Light modes
+                    var btnRefreshRc = GetField<GlassButton>(main, "_btnRefreshRc");
+                    var btnNew = GetField<GlassButton>(main, "_btnNewProfile");
+                    var btnChangeDir = GetField<GlassButton>(main, "_btnChangeDir");
+                    Assert.Equal(GlassTheme.DarkPalette.Sidebar, GlassTheme.ResolveOpaqueParentBackColor(btnRefreshRc));
+                    Assert.Equal(GlassTheme.DarkPalette.Sidebar, GlassTheme.ResolveOpaqueParentBackColor(btnNew));
+                    Assert.Equal(GlassTheme.DarkPalette.Sidebar, GlassTheme.ResolveOpaqueParentBackColor(btnChangeDir));
+
+                    // Clean header: no subtitle or live/headless/MB summary in title bar
+                    Assert.Null(main.GetType().GetField("_lblBrandSub", BindingFlags.NonPublic | BindingFlags.Instance));
+                    Assert.Null(main.GetType().GetField("_lblHeaderSummary", BindingFlags.NonPublic | BindingFlags.Instance));
+
+                    // Real profile hostname stays visible on the selected profile & Projects button has resolved localized label
+                    Assert.Equal("workstation-personal", GetField<Label>(main, "_lblMetaHost").Text);
+                    Assert.StartsWith("Projects · ", GetField<GlassButton>(main, "_btnManageProjects").Text);
+
+                    // Shared app icon stays valid across multiple independent window closes/opens
+                    using var testIco = GlassTheme.LoadAppIcon();
+                    Assert.NotNull(testIco);
+                    Assert.True(testIco!.Width > 0);
+
+                    GlassTheme.SetMode(ThemeMode.Light);
+                    Application.DoEvents();
+                    Assert.Equal(GlassTheme.LightPalette.Sidebar, GlassTheme.ResolveOpaqueParentBackColor(btnRefreshRc));
+                    Assert.Equal(GlassTheme.LightPalette.Sidebar, GlassTheme.ResolveOpaqueParentBackColor(btnNew));
+                    Assert.Equal(GlassTheme.LightPalette.Sidebar, GlassTheme.ResolveOpaqueParentBackColor(btnChangeDir));
+                    Assert.NotEqual(GlassTheme.LightPalette.Shell, GlassTheme.ResolveOpaqueParentBackColor(btnRefreshRc));
                 });
             }
             finally

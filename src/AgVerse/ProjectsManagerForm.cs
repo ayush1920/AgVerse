@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace AgVerse
 {
-    public class ProjectsManagerForm : Form
+    public class ProjectsManagerForm : GlassForm
     {
         private enum FilterMode { All, Shared, Unsynced, Excluded, Archived }
 
@@ -73,7 +73,6 @@ namespace AgVerse
         public ProjectsManagerForm(string? initialProfileName = null)
         {
             AutoScaleMode = AutoScaleMode.None;
-            GlassTheme.ApplyDarkTitleBar(this);
 
             _profiles = AntigravityCore.GetOrderedProfiles(syncVault: false);
             _currentProfileName = initialProfileName ?? _profiles.FirstOrDefault()?.Name ?? "Default";
@@ -209,42 +208,16 @@ namespace AgVerse
             ForeColor = GlassTheme.TextHi;
             Font = GlassTheme.TypeScale.Body;
 
-            if (Owner?.Icon != null)
-            {
-                Icon = Owner.Icon;
-            }
-            else
-            {
-                string iconPath = Path.Combine(AntigravityCore.BaseDir, "icon.ico");
-                if (File.Exists(iconPath))
-                {
-                    try { Icon = new Icon(iconPath); } catch { }
-                }
-            }
+            Icon = Owner?.Icon ?? GlassTheme.LoadAppIcon();
 
             FormClosing += OnFormClosingPromptUnsaved;
 
-            var rootLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(Dpi(18), Dpi(8), Dpi(18), Dpi(14)),
-                RowCount = 6,
-                ColumnCount = 1,
-                BackColor = GlassTheme.Shell
-            };
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 0: Header strip
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 1: Top toolbar
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 2: Filter pills & batch bar
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 3: Projects Table
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 4: Hint strip
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 5: Footer actions
-
-            // 0. Header Strip
             var hdrStrip = new Panel
             {
-                Dock = DockStyle.Fill,
-                Height = Dpi(34),
-                Margin = Padding.Empty
+                Dock = DockStyle.Top,
+                Height = Dpi(42),
+                BackColor = GlassTheme.Shell,
+                Padding = new Padding(Dpi(18), 0, 0, 0)
             };
             hdrStrip.Paint += (_, e) =>
             {
@@ -257,10 +230,22 @@ namespace AgVerse
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
-                Padding = new Padding(0, Dpi(4), 0, 0),
+                BackColor = Color.Transparent,
+                Padding = new Padding(0, Dpi(11), 0, 0),
                 Margin = Padding.Empty
             };
-            hdrLeft.Controls.Add(new Label
+            var appIconMark = new Panel
+            {
+                Size = new Size(Dpi(18), Dpi(18)),
+                BackColor = GlassTheme.Shell,
+                Margin = new Padding(0, Dpi(1), Dpi(8), 0)
+            };
+            appIconMark.Paint += (_, e) =>
+            {
+                e.Graphics.Clear(GlassTheme.Shell);
+                GlassTheme.DrawAppIcon(e.Graphics, appIconMark.ClientRectangle, Icon);
+            };
+            var lblTitle = new Label
             {
                 Text = "Manage Projects",
                 AutoSize = true,
@@ -268,7 +253,7 @@ namespace AgVerse
                 Font = GlassTheme.TypeScale.Title,
                 ForeColor = GlassTheme.TextHi,
                 Margin = new Padding(0, 0, Dpi(10), 0)
-            });
+            };
             _lblWinSubtitle = new Label
             {
                 Name = "lblPmSubtitle",
@@ -277,11 +262,40 @@ namespace AgVerse
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Caption,
                 ForeColor = GlassTheme.TextLo,
-                Margin = new Padding(0, Dpi(3), 0, 0)
+                Margin = new Padding(0, Dpi(2), 0, 0)
             };
+            hdrLeft.Controls.Add(appIconMark);
+            hdrLeft.Controls.Add(lblTitle);
             hdrLeft.Controls.Add(_lblWinSubtitle);
+
+            var windowControls = new GlassWindowControls(this)
+            {
+                Name = "windowControlsPm",
+                Dock = DockStyle.Right,
+                ShowMaximizeButton = true
+            };
+
             hdrStrip.Controls.Add(hdrLeft);
-            rootLayout.Controls.Add(hdrStrip, 0, 0);
+            hdrStrip.Controls.Add(windowControls);
+
+            foreach (Control dragTarget in new Control[] { hdrStrip, hdrLeft, appIconMark, lblTitle, _lblWinSubtitle })
+            {
+                GlassTheme.AttachHeaderDrag(dragTarget, this);
+            }
+
+            var rootLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(Dpi(18), Dpi(6), Dpi(18), Dpi(14)),
+                RowCount = 5,
+                ColumnCount = 1,
+                BackColor = GlassTheme.Shell
+            };
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 0: Top toolbar
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 1: Filter pills & batch bar
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 2: Projects Table
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 3: Hint strip
+            rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // 4: Footer actions
 
             // 1. Top Toolbar (3-column grid so Search NEVER collides with Refresh Token!)
             var topGrid = new TableLayoutPanel
@@ -406,7 +420,7 @@ namespace AgVerse
             topGrid.Controls.Add(leftTop, 0, 0);
             topGrid.Controls.Add(_txtSearch, 1, 0);
             topGrid.Controls.Add(rightTop, 2, 0);
-            rootLayout.Controls.Add(topGrid, 0, 1);
+            rootLayout.Controls.Add(topGrid, 0, 0);
 
             // 2. Filter Pills & Batch Summary Bar
             var filterBand = new Panel
@@ -482,7 +496,7 @@ namespace AgVerse
             batchPanel.Controls.AddRange(new Control[] { _lblBatchSummary, _btnCheckAll, _btnClearChecks });
             filterBand.Controls.Add(batchPanel);
             filterBand.Controls.Add(pillsPanel);
-            rootLayout.Controls.Add(filterBand, 0, 2);
+            rootLayout.Controls.Add(filterBand, 0, 1);
 
             // 3. Dark Owner-Drawn 5-Column Projects Table
             _lvProjects = new GlassListView
@@ -613,7 +627,7 @@ namespace AgVerse
             };
             _lvProjects.ContextMenuStrip = _contextMenu;
 
-            rootLayout.Controls.Add(_lvProjects, 0, 3);
+            rootLayout.Controls.Add(_lvProjects, 0, 2);
 
             // 4. Hint Strip
             var hintStrip = new Panel
@@ -651,7 +665,7 @@ namespace AgVerse
             };
             hintStrip.Controls.Add(lblHint);
             hintStrip.Controls.Add(_lblCountFoot);
-            rootLayout.Controls.Add(hintStrip, 0, 4);
+            rootLayout.Controls.Add(hintStrip, 0, 3);
 
             // 5. Footer Action Bar
             var actionPanel = new Panel
@@ -756,10 +770,11 @@ namespace AgVerse
 
             actionPanel.Controls.Add(rightActions);
             actionPanel.Controls.Add(leftActions);
-            rootLayout.Controls.Add(actionPanel, 0, 5);
+            rootLayout.Controls.Add(actionPanel, 0, 4);
 
             CancelButton = _btnClose;
             Controls.Add(rootLayout);
+            Controls.Add(hdrStrip);
         }
 
         private GlassButton CreatePillButton(string text, FilterMode mode, Color? dotColor)

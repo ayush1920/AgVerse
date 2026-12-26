@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 namespace AgVerse
 {
-    public class MainForm : Form
+    public class MainForm : GlassForm
     {
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern uint SetThreadExecutionState(uint esFlags);
@@ -25,15 +25,20 @@ namespace AgVerse
         private Panel _headerPanel = null!;
         private Panel _brandMark = null!;
         private Label _lblBrandName = null!;
-        private Label _lblBrandSub = null!;
-        private Label _lblHeaderSummary = null!;
         private GlassButton _btnSyncRefresh = null!;
         private GlassButton _btnThemeToggle = null!;
         private GlassButton _btnGitHub = null!;
+        private GlassWindowControls _windowControls = null!;
 
         // Workspace & Responsive Containers
         private Panel _workspacePanel = null!;
         private Panel _sidebarPanel = null!;
+        private Panel _sidebarSplitter = null!;
+        private bool _isDraggingSplitter = false;
+        private bool _isHoveringSplitter = false;
+        private int _splitterDragStartScreenX = 0;
+        private int _splitterDragStartWidth = 0;
+        private int _savedSidebarWidthLogical = 280;
         private VerticalScrollPanel _inspectorScrollPanel = null!;
         private Panel _inspectorContent = null!;
         private bool _isTwoPaneLayout = true;
@@ -44,12 +49,11 @@ namespace AgVerse
         private GlassButton _btnRefreshRc = null!;
         private GlassButton _btnNewProfile = null!;
         private GlassTextBox _txtFilter = null!;
-        private GlassButton _btnSortMode = null!;
         private Panel _playlistScrollHost = null!;
         private ProfilePlaylistControl _playlist = null!;
-        private Label _lblPriorityHint = null!;
+        private Panel _sbFooterFolderIcon = null!;
         private Label _lblProfilesPath = null!;
-        private LinkLabel _lnkChangeDir = null!;
+        private GlassButton _btnChangeDir = null!;
 
         // Inspector Zone 1: Selected Profile
         private Panel _zoneProfile = null!;
@@ -61,43 +65,52 @@ namespace AgVerse
         private GlassButton _btnRenameSave = null!;
         private GlassButton _btnRenameCancel = null!;
         private GlassButton _btnRenameStart = null!;
-        private StatusBadgeControl _heroStatusReadout = null!;
         private GlassButton _btnSetDefault = null!;
 
-        private FlowLayoutPanel _metaFlow = null!;
         private Label _lblMetaEmail = null!;
-        private Label _lblMetaSep1 = null!;
+        private Panel _statusHostRow = null!;
+        private FlowLayoutPanel _statusLeftFlow = null!;
+        private Panel _tokenDot = null!;
+        private Color _tokenDotColor = Color.Transparent;
         private Label _lblMetaToken = null!;
         private LinkLabel _lnkTokenRecover = null!;
-        private Label _lblMetaHostSep = null!;
+        private Label _lblMetaRcStatus = null!;
+        private FlowLayoutPanel _hostRightFlow = null!;
         private Label _lblMetaHost = null!;
         private GlassButton _btnCopyHost = null!;
 
-        private FlowLayoutPanel _primaryCtaRow = null!;
+        private Panel _primaryCtaRow = null!;
+        private FlowLayoutPanel _primaryCtaLeft = null!;
         private GlassButton _btnLaunch = null!;
         private GlassButton _btnRcToggle = null!;
         private GlassButton _btnManageProjects = null!;
+        private GlassButton _btnMoreActions = null!;
 
         private Panel _secondaryCtaRow = null!;
         private GlassButton _btnRefreshToken = null!;
         private GlassButton _btnShortcut = null!;
         private GlassButton _btnDelete = null!;
 
-        // Inspector Zone 2: Remote Control & Session Tokens
+        // Inspector Zone 2: Remote Control
         private Panel _zoneGlobalRc = null!;
         private Label _lblSecRcTokens = null!;
         private Label _lblGlobalScope = null!;
         private Panel _rcMetricRow = null!;
-        private Label _lblRcMetrics = null!;
+        private Panel _rcMetricCols = null!;
+        private Label _lblMetricLiveCap = null!;
+        private Label _lblMetricLiveVal = null!;
+        private Label _lblMetricHeadlessCap = null!;
+        private Label _lblMetricHeadlessVal = null!;
+        private Label _lblMetricMemCap = null!;
+        private Label _lblMetricMemVal = null!;
         private GlassButton _btnRemoteControl = null!;
+        private Label _lblRcBreakdown = null!;
+        private Panel _awakeRow = null!;
         private GlassToggleSwitch _swKeepAwake = null!;
         private Label _lblKeepAwake = null!;
-        private Label _lblKeepAwakeSub = null!;
         private Panel _pnlTokensRow = null!;
-        private FlowLayoutPanel _tokenMetaPanel = null!;
-        private FlowLayoutPanel _tokenBtnGroup = null!;
         private Label _lblTokenVault = null!;
-        private Label _lblTokenVaultSub = null!;
+        private FlowLayoutPanel _tokenBtnGroup = null!;
         private GlassButton _btnExportToken = null!;
         private GlassButton _btnImportToken = null!;
 
@@ -107,25 +120,20 @@ namespace AgVerse
         private Label _lblIdeDefaultsScope = null!;
         private TableLayoutPanel _defaultsGrid = null!;
         private Panel _verboseCell = null!;
-        private Panel _verboseText = null!;
         private Label _lblVerboseTitle = null!;
-        private Label _lblVerboseSub = null!;
         private GlassToggleSwitch _swVerbose = null!;
         private Panel _quotaCell = null!;
-        private Panel _quotaText = null!;
         private Label _lblQuotaTitle = null!;
-        private Label _lblQuotaSub = null!;
         private GlassToggleSwitch _swContextIndicator = null!;
         private Label _lblConvWidth = null!;
         private GlassComboBox _cbConvWidth = null!;
-        private Panel _permHead = null!;
         private Label _lblDefaultPerms = null!;
-        private Label _lblTurboWarn = null!;
         private GlassComboBox _cbPermissionPreset = null!;
         private Label _lblPermResetNote = null!;
 
         // Footer
         private Panel _footerPanel = null!;
+        private Panel _footerInfoIcon = null!;
         private Label _lblInfoShared = null!;
         private GlassComboBox _cbLanguage = null!;
         private Label _lblVersion = null!;
@@ -169,11 +177,11 @@ namespace AgVerse
         public MainForm()
         {
             AutoScaleMode = AutoScaleMode.None;
-            GlassTheme.ApplyDarkTitleBar(this);
 
             RemoteControlService.Initialize();
             GlassTheme.SetMode(AntigravityCore.GetThemeMode() == "light" ? ThemeMode.Light : ThemeMode.Dark);
             _sortMode = AntigravityCore.GetProfileSortMode();
+            _savedSidebarWidthLogical = AntigravityCore.GetSidebarWidth();
 
             InitializeComponent();
             InitializeTrayIcon();
@@ -239,13 +247,13 @@ namespace AgVerse
 
             LoadWindowIcon();
 
-            // 1. Global Header Bar (46px)
+            // 1. Global Header Bar (44px, app icon + brand only + quiet actions + custom window controls)
             _headerPanel = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(46),
+                Height = Dpi(44),
                 BackColor = GlassTheme.Shell,
-                Padding = new Padding(Dpi(14), 0, Dpi(14), 0)
+                Padding = new Padding(Dpi(14), 0, 0, 0)
             };
             _headerPanel.Paint += (_, e) =>
             {
@@ -268,10 +276,14 @@ namespace AgVerse
             _brandMark = new Panel
             {
                 Size = new Size(Dpi(18), Dpi(18)),
-                BackColor = Color.Transparent,
+                BackColor = GlassTheme.Shell,
                 Margin = new Padding(0, Dpi(2), Dpi(8), 0)
             };
-            _brandMark.Paint += (_, e) => DrawBrandGlyph(e.Graphics, _brandMark.ClientRectangle);
+            _brandMark.Paint += (_, e) =>
+            {
+                e.Graphics.Clear(GlassTheme.Shell);
+                GlassTheme.DrawAppIcon(e.Graphics, _brandMark.ClientRectangle, Icon);
+            };
 
             _lblBrandName = new Label
             {
@@ -280,29 +292,9 @@ namespace AgVerse
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Title,
                 ForeColor = GlassTheme.TextHi,
-                Margin = new Padding(0, 0, Dpi(6), 0)
+                Margin = Padding.Empty
             };
-            _lblBrandSub = new Label
-            {
-                Text = Localization.T("app_subtitle"),
-                AutoSize = true,
-                UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Body,
-                ForeColor = GlassTheme.TextLo,
-                Margin = new Padding(0, Dpi(1), Dpi(8), 0)
-            };
-            _lblHeaderSummary = new Label
-            {
-                Name = "lblHeaderSummary",
-                AccessibleName = "Live Remote Control Summary",
-                Text = "",
-                AutoSize = true,
-                UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Mono,
-                ForeColor = GlassTheme.TextMid,
-                Margin = new Padding(0, Dpi(2), 0, 0)
-            };
-            hdrLeft.Controls.AddRange(new Control[] { _brandMark, _lblBrandName, _lblBrandSub, _lblHeaderSummary });
+            hdrLeft.Controls.AddRange(new Control[] { _brandMark, _lblBrandName });
 
             var hdrRight = new FlowLayoutPanel
             {
@@ -313,7 +305,7 @@ namespace AgVerse
                 FlowDirection = FlowDirection.LeftToRight,
                 BackColor = Color.Transparent,
                 Margin = Padding.Empty,
-                Padding = new Padding(0, Dpi(9), 0, 0)
+                Padding = new Padding(0, Dpi(8), Dpi(8), 0)
             };
 
             _btnSyncRefresh = new GlassButton
@@ -321,14 +313,14 @@ namespace AgVerse
                 Name = "btnSyncProjects",
                 AccessibleName = "Sync Projects",
                 Text = Localization.T("btn_sync_refresh"),
-                Variant = ButtonVariant.Secondary,
+                Variant = ButtonVariant.Ghost,
                 Height = Dpi(28),
-                Width = Dpi(124),
-                Font = GlassTheme.CreateUiFont(8.75f, FontStyle.Regular),
+                Width = Dpi(120),
+                Font = GlassTheme.TypeScale.Button,
                 IconPainter = GlassIcons.SyncArrows,
-                Margin = new Padding(0, 0, Dpi(6), 0)
+                Margin = new Padding(0, 0, Dpi(4), 0)
             };
-            _btnSyncRefresh.Width = MeasureGlassButtonWidth(_btnSyncRefresh, Dpi(110));
+            _btnSyncRefresh.Width = MeasureGlassButtonWidth(_btnSyncRefresh, Dpi(106));
             _btnSyncRefresh.Click += OnSyncRefreshClick;
             _toolTip.SetToolTip(_btnSyncRefresh, "Sync shared projects across all profiles and refresh quota vault");
 
@@ -337,10 +329,10 @@ namespace AgVerse
                 Name = "btnThemeToggle",
                 AccessibleName = "Toggle Light and Dark Theme",
                 Text = "",
-                Variant = ButtonVariant.Secondary,
+                Variant = ButtonVariant.Ghost,
                 Height = Dpi(28),
                 Width = Dpi(28),
-                Margin = new Padding(0, 0, Dpi(6), 0),
+                Margin = new Padding(0, 0, Dpi(2), 0),
                 IconPainter = GlassTheme.IsDark ? GlassIcons.Sun : GlassIcons.Moon
             };
             _btnThemeToggle.Click += OnToggleThemeClick;
@@ -351,7 +343,7 @@ namespace AgVerse
                 Name = "btnGitHub",
                 AccessibleName = "GitHub Repository",
                 Text = "",
-                Variant = ButtonVariant.Secondary,
+                Variant = ButtonVariant.Ghost,
                 Height = Dpi(28),
                 Width = Dpi(28),
                 Margin = Padding.Empty,
@@ -374,14 +366,42 @@ namespace AgVerse
             hdrRight.Controls.Add(_btnThemeToggle);
             hdrRight.Controls.Add(_btnGitHub);
 
-            _headerPanel.Controls.Add(hdrRight);
-            _headerPanel.Controls.Add(hdrLeft);
+            var winCtrlDivider = new Panel
+            {
+                Dock = DockStyle.Right,
+                Width = Dpi(9),
+                BackColor = GlassTheme.Shell
+            };
+            winCtrlDivider.Paint += (_, e) =>
+            {
+                using var pen = new Pen(GlassTheme.Hairline, 1f);
+                int yPad = Dpi(12);
+                e.Graphics.DrawLine(pen, Dpi(4), yPad, Dpi(4), winCtrlDivider.Height - yPad);
+                e.Graphics.DrawLine(pen, 0, winCtrlDivider.Height - 1, winCtrlDivider.Width, winCtrlDivider.Height - 1);
+            };
 
-            // 2. Footer Bar (48px so ComboBox never clips at 125%+ DPI)
+            _windowControls = new GlassWindowControls(this)
+            {
+                Name = "windowControlsMain",
+                Dock = DockStyle.Right,
+                ShowMaximizeButton = true
+            };
+
+            _headerPanel.Controls.Add(hdrLeft);
+            _headerPanel.Controls.Add(hdrRight);
+            _headerPanel.Controls.Add(winCtrlDivider);
+            _headerPanel.Controls.Add(_windowControls);
+
+            foreach (Control dragTarget in new Control[] { _headerPanel, hdrLeft, _brandMark, _lblBrandName, winCtrlDivider })
+            {
+                GlassTheme.AttachHeaderDrag(dragTarget, this);
+            }
+
+            // 2. Footer Bar (42px clean strip)
             _footerPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = Dpi(48),
+                Height = Dpi(42),
                 BackColor = GlassTheme.FooterBg,
                 Padding = new Padding(Dpi(14), 0, Dpi(14), 0)
             };
@@ -391,6 +411,22 @@ namespace AgVerse
                 e.Graphics.DrawLine(pen, 0, 0, _footerPanel.Width, 0);
             };
 
+            var footerLeft = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.Transparent
+            };
+            _footerInfoIcon = new Panel
+            {
+                Dock = DockStyle.Left,
+                Width = Dpi(20),
+                BackColor = Color.Transparent
+            };
+            _footerInfoIcon.Paint += (_, e) =>
+            {
+                int sz = Dpi(13);
+                GlassIcons.Info(e.Graphics, new Rectangle(0, (_footerInfoIcon.Height - sz) / 2, sz, sz), GlassTheme.TextLo);
+            };
             _lblInfoShared = new Label
             {
                 Name = "lblInfoShared",
@@ -402,6 +438,10 @@ namespace AgVerse
                 Font = GlassTheme.TypeScale.Caption,
                 ForeColor = GlassTheme.TextLo
             };
+            _toolTip.SetToolTip(_lblInfoShared, "All projects are shared by default. Exclusions can be configured per profile.");
+            _toolTip.SetToolTip(_footerInfoIcon, "All projects are shared by default. Exclusions can be configured per profile.");
+            footerLeft.Controls.Add(_lblInfoShared);
+            footerLeft.Controls.Add(_footerInfoIcon);
 
             var footerRight = new FlowLayoutPanel
             {
@@ -436,7 +476,7 @@ namespace AgVerse
 
             _lblVersion = new Label
             {
-                Text = "v2.3.2",
+                Text = "v2.3.3",
                 AutoSize = true,
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.MonoSmall,
@@ -446,7 +486,7 @@ namespace AgVerse
 
             footerRight.Controls.Add(_cbLanguage);
             footerRight.Controls.Add(_lblVersion);
-            _footerPanel.Controls.Add(_lblInfoShared);
+            _footerPanel.Controls.Add(footerLeft);
             _footerPanel.Controls.Add(footerRight);
 
             // 3. Center Workspace (Sidebar + Scrollable Inspector)
@@ -459,7 +499,62 @@ namespace AgVerse
             BuildSidebar();
             BuildInspector();
 
+            _sidebarSplitter = new Panel
+            {
+                Name = "sidebarSplitter",
+                AccessibleName = "Resize Profiles Sidebar",
+                Dock = DockStyle.Left,
+                Width = Dpi(5),
+                BackColor = GlassTheme.Sidebar,
+                Cursor = Cursors.VSplit
+            };
+            _sidebarSplitter.Paint += (_, e) =>
+            {
+                Color lineColor = _isDraggingSplitter
+                    ? GlassTheme.FocusRing
+                    : (_isHoveringSplitter ? GlassTheme.BorderHover : GlassTheme.Hairline);
+                using var pen = new Pen(lineColor, _isDraggingSplitter ? 2f : 1f);
+                int lx = _sidebarSplitter.Width - 1;
+                e.Graphics.DrawLine(pen, lx, 0, lx, _sidebarSplitter.Height);
+            };
+            _sidebarSplitter.MouseEnter += (_, _) => { _isHoveringSplitter = true; _sidebarSplitter.Invalidate(); };
+            _sidebarSplitter.MouseLeave += (_, _) => { if (!_isDraggingSplitter) { _isHoveringSplitter = false; _sidebarSplitter.Invalidate(); } };
+            _sidebarSplitter.MouseDown += (_, e) =>
+            {
+                if (e.Button != MouseButtons.Left || !_isTwoPaneLayout) return;
+                _isDraggingSplitter = true;
+                _splitterDragStartScreenX = Cursor.Position.X;
+                _splitterDragStartWidth = _sidebarPanel.Width;
+                _sidebarSplitter.Capture = true;
+                _sidebarSplitter.Invalidate();
+            };
+            _sidebarSplitter.MouseMove += (_, _) =>
+            {
+                if (!_isDraggingSplitter || !_isTwoPaneLayout) return;
+                int delta = Cursor.Position.X - _splitterDragStartScreenX;
+                int minW = Dpi(240);
+                int maxW = Math.Min(Dpi(520), Math.Max(minW, _workspacePanel.ClientSize.Width - Dpi(360)));
+                int newW = Math.Clamp(_splitterDragStartWidth + delta, minW, maxW);
+                if (_sidebarPanel.Width != newW)
+                {
+                    _sidebarPanel.Width = newW;
+                    LayoutInspectorContent();
+                }
+            };
+            _sidebarSplitter.MouseUp += (_, e) =>
+            {
+                if (!_isDraggingSplitter) return;
+                _isDraggingSplitter = false;
+                _sidebarSplitter.Capture = false;
+                _isHoveringSplitter = _sidebarSplitter.ClientRectangle.Contains(_sidebarSplitter.PointToClient(Cursor.Position));
+                _sidebarSplitter.Invalidate();
+                float scale = Math.Max(1.0f, DeviceDpi / 96.0f);
+                _savedSidebarWidthLogical = Math.Clamp((int)Math.Round(_sidebarPanel.Width / scale), 240, 520);
+                AntigravityCore.SetSidebarWidth(_savedSidebarWidthLogical);
+            };
+
             _workspacePanel.Controls.Add(_inspectorScrollPanel);
+            _workspacePanel.Controls.Add(_sidebarSplitter);
             _workspacePanel.Controls.Add(_sidebarPanel);
 
             Controls.Add(_workspacePanel);
@@ -472,18 +567,14 @@ namespace AgVerse
             _sidebarPanel = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = Dpi(316),
+                Width = Dpi(_savedSidebarWidthLogical),
                 BackColor = GlassTheme.Sidebar
             };
             _sidebarPanel.Paint += (_, e) =>
             {
-                using var pen = new Pen(GlassTheme.Hairline, 1f);
-                if (_isTwoPaneLayout)
+                if (!_isTwoPaneLayout)
                 {
-                    e.Graphics.DrawLine(pen, _sidebarPanel.Width - 1, 0, _sidebarPanel.Width - 1, _sidebarPanel.Height);
-                }
-                else
-                {
+                    using var pen = new Pen(GlassTheme.Hairline, 1f);
                     e.Graphics.DrawLine(pen, 0, _sidebarPanel.Height - 1, _sidebarPanel.Width, _sidebarPanel.Height - 1);
                 }
             };
@@ -541,15 +632,13 @@ namespace AgVerse
             {
                 Name = "btnRefreshRc",
                 AccessibleName = "Refresh RC",
-                Text = Localization.T("btn_refresh_rc"),
-                Variant = ButtonVariant.Secondary,
-                Height = Dpi(28),
-                Width = Dpi(102),
-                Font = GlassTheme.TypeScale.CaptionMedium,
+                Text = "",
+                Variant = ButtonVariant.Ghost,
+                Height = Dpi(26),
+                Width = Dpi(26),
                 IconPainter = GlassIcons.Signal,
-                Margin = new Padding(0, 0, Dpi(6), 0)
+                Margin = new Padding(0, 0, Dpi(2), 0)
             };
-            _btnRefreshRc.Width = MeasureGlassButtonWidth(_btnRefreshRc, Dpi(96));
             _btnRefreshRc.Click += OnRefreshRcOnlyClick;
             _toolTip.SetToolTip(_btnRefreshRc, Localization.T("tip_refresh_rc"));
 
@@ -558,9 +647,9 @@ namespace AgVerse
                 Name = "btnNewProfile",
                 AccessibleName = "Create New Profile",
                 Text = "",
-                Variant = ButtonVariant.Secondary,
-                Height = Dpi(28),
-                Width = Dpi(28),
+                Variant = ButtonVariant.Ghost,
+                Height = Dpi(26),
+                Width = Dpi(26),
                 IconPainter = GlassIcons.Plus,
                 Margin = Padding.Empty
             };
@@ -572,41 +661,25 @@ namespace AgVerse
             sbHead.Controls.Add(sbTools);
             sbHead.Controls.Add(sbTitlePanel);
 
-            // Search & Sort Row
+            // Full-width search row (no Priority button; numbered rows communicate order)
             var sbSearchRow = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(36),
-                Padding = new Padding(Dpi(14), Dpi(2), Dpi(12), Dpi(6)),
+                Height = Dpi(38),
+                Padding = new Padding(Dpi(12), Dpi(2), Dpi(12), Dpi(6)),
                 BackColor = Color.Transparent
             };
-
-            _btnSortMode = new GlassButton
-            {
-                Name = "btnSortMode",
-                AccessibleName = "Toggle Profile Sort Mode",
-                Text = _sortMode == "alpha" ? Localization.T("sort_alpha") : Localization.T("sort_priority"),
-                Variant = ButtonVariant.Ghost,
-                Dock = DockStyle.Right,
-                Width = Dpi(68),
-                Height = Dpi(28),
-                Font = GlassTheme.TypeScale.CaptionMedium,
-                Margin = Padding.Empty
-            };
-            _btnSortMode.Width = MeasureGlassButtonWidth(_btnSortMode, Dpi(64));
-            _btnSortMode.Click += OnToggleSortModeClick;
 
             _txtFilter = new GlassTextBox
             {
                 Name = "txtFilterProfiles",
                 AccessibleName = "Filter Profiles",
                 Dock = DockStyle.Fill,
-                Height = Dpi(28),
+                Height = Dpi(30),
                 PlaceholderText = Localization.T("ph_filter_profiles"),
                 LeadingIcon = GlassIcons.SearchGlass,
-                Margin = new Padding(0, 0, Dpi(6), 0)
+                Margin = Padding.Empty
             };
-            var filterSpacer = new Panel { Dock = DockStyle.Right, Width = Dpi(6), BackColor = Color.Transparent };
             _txtFilter.TextChanged += (_, _) =>
             {
                 _filterText = _txtFilter.Text.Trim();
@@ -614,15 +687,13 @@ namespace AgVerse
             };
 
             sbSearchRow.Controls.Add(_txtFilter);
-            sbSearchRow.Controls.Add(filterSpacer);
-            sbSearchRow.Controls.Add(_btnSortMode);
 
-            // Sidebar Footer (ProfilesDir + Change...)
+            // Sidebar Footer (folder icon + compact path + gear settings icon)
             var sbFooter = new Panel
             {
                 Dock = DockStyle.Bottom,
                 Height = Dpi(38),
-                Padding = new Padding(Dpi(12), 0, Dpi(10), 0),
+                Padding = new Padding(Dpi(12), 0, Dpi(8), 0),
                 BackColor = Color.Transparent
             };
             sbFooter.Paint += (_, e) =>
@@ -631,28 +702,37 @@ namespace AgVerse
                 e.Graphics.DrawLine(pen, 0, 0, sbFooter.Width, 0);
             };
 
-            _lnkChangeDir = new LinkLabel
+            _sbFooterFolderIcon = new Panel
             {
-                Name = "lnkChangeDir",
-                AccessibleName = "Change Profiles Directory",
-                Text = Localization.T("lnk_change_dir"),
-                Dock = DockStyle.Right,
-                AutoSize = true,
-                UseMnemonic = false,
-                LinkColor = GlassTheme.LinkBlue,
-                ActiveLinkColor = GlassTheme.TextHi,
-                VisitedLinkColor = GlassTheme.LinkBlue,
-                LinkBehavior = LinkBehavior.HoverUnderline,
-                TextAlign = ContentAlignment.MiddleRight,
-                Padding = new Padding(Dpi(8), Dpi(10), 0, 0),
-                Font = GlassTheme.TypeScale.CaptionMedium
+                Dock = DockStyle.Left,
+                Width = Dpi(20),
+                BackColor = Color.Transparent
             };
-            _lnkChangeDir.LinkClicked += OnChangeProfilesFolder;
+            _sbFooterFolderIcon.Paint += (_, e) =>
+            {
+                int sz = Dpi(14);
+                GlassIcons.Folder(e.Graphics, new Rectangle(0, (_sbFooterFolderIcon.Height - sz) / 2, sz, sz), GlassTheme.TextLo);
+            };
+
+            _btnChangeDir = new GlassButton
+            {
+                Name = "btnChangeDir",
+                AccessibleName = "Change Profiles Directory",
+                Text = "",
+                Variant = ButtonVariant.Ghost,
+                Dock = DockStyle.Right,
+                Width = Dpi(28),
+                Height = Dpi(28),
+                IconPainter = GlassIcons.Settings,
+                Margin = Padding.Empty
+            };
+            _btnChangeDir.Click += (_, _) => OnChangeProfilesFolder();
+            _toolTip.SetToolTip(_btnChangeDir, Localization.T("tip_change_dir"));
 
             _lblProfilesPath = new Label
             {
                 Name = "lblProfilesPath",
-                Text = AntigravityCore.ProfilesDir,
+                Text = FormatShortProfilesPath(AntigravityCore.ProfilesDir),
                 Dock = DockStyle.Fill,
                 AutoEllipsis = true,
                 UseMnemonic = false,
@@ -675,32 +755,8 @@ namespace AgVerse
             _toolTip.SetToolTip(_lblProfilesPath, AntigravityCore.ProfilesDir);
 
             sbFooter.Controls.Add(_lblProfilesPath);
-            sbFooter.Controls.Add(_lnkChangeDir);
-
-            // Priority Hint Note
-            var sbNoteWrap = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = Dpi(26),
-                Padding = new Padding(Dpi(14), Dpi(3), Dpi(12), Dpi(3)),
-                BackColor = GlassTheme.Sidebar
-            };
-            sbNoteWrap.Paint += (_, e) =>
-            {
-                using var pen = new Pen(GlassTheme.Hairline, 1f);
-                e.Graphics.DrawLine(pen, 0, 0, sbNoteWrap.Width, 0);
-            };
-            _lblPriorityHint = new Label
-            {
-                Text = Localization.T("lbl_priority_hint"),
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Font = GlassTheme.TypeScale.Caption,
-                ForeColor = GlassTheme.TextLo
-            };
-            sbNoteWrap.Controls.Add(_lblPriorityHint);
+            sbFooter.Controls.Add(_sbFooterFolderIcon);
+            sbFooter.Controls.Add(_btnChangeDir);
 
             // Scrollable Playlist Container
             _playlistScrollHost = new Panel
@@ -708,7 +764,7 @@ namespace AgVerse
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
                 BackColor = GlassTheme.Sidebar,
-                Padding = new Padding(Dpi(8), Dpi(2), Dpi(8), Dpi(2))
+                Padding = new Padding(Dpi(8), Dpi(2), Dpi(8), Dpi(4))
             };
             GlassTheme.ApplyDarkScrollbars(_playlistScrollHost);
 
@@ -729,15 +785,13 @@ namespace AgVerse
             };
             _playlist.ProfileMoved += (_, args) => OnMoveProfilePriority(args.ProfileName, args.Delta);
             _playlist.ProfileReordered += (_, args) => OnReorderProfileToIndex(args.ProfileName, args.TargetIndex);
-            _playlist.BlockedReorderHover += (_, blocked) =>
+            string? lastRowTip = null;
+            _playlist.RowTooltipChanged += (_, tip) =>
             {
-                if (blocked && !string.IsNullOrWhiteSpace(_filterText))
+                if (!string.Equals(lastRowTip, tip, StringComparison.Ordinal))
                 {
-                    _toolTip.SetToolTip(_playlist, Localization.T("tip_reorder_filtered"));
-                }
-                else
-                {
-                    _toolTip.SetToolTip(_playlist, "");
+                    lastRowTip = tip;
+                    _toolTip.SetToolTip(_playlist, tip ?? "");
                 }
             };
 
@@ -745,7 +799,6 @@ namespace AgVerse
             _playlistScrollHost.Resize += (_, _) => _playlist.UpdateLayoutHeight();
 
             _sidebarPanel.Controls.Add(_playlistScrollHost);
-            _sidebarPanel.Controls.Add(sbNoteWrap);
             _sidebarPanel.Controls.Add(sbFooter);
             _sidebarPanel.Controls.Add(sbSearchRow);
             _sidebarPanel.Controls.Add(sbHead);
@@ -772,7 +825,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 0, 0, Dpi(12))
+                Padding = new Padding(0, 0, 0, Dpi(10))
             };
 
             _heroTop = new Panel
@@ -785,17 +838,17 @@ namespace AgVerse
             _btnSetDefault = new GlassButton
             {
                 Name = "btnSetDefault",
-                AccessibleName = "Set as Default IDE Active",
+                AccessibleName = "Default IDE Active",
                 Text = CleanSetDefaultText(Localization.T("btn_set_default")),
-                Variant = ButtonVariant.Secondary,
+                Variant = ButtonVariant.Ghost,
                 Dock = DockStyle.None,
-                Width = Dpi(188),
+                Width = Dpi(160),
                 Height = Dpi(28),
                 Font = GlassTheme.TypeScale.CaptionMedium,
                 IconPainter = (g, r, _) => GlassIcons.Star(g, r, GlassTheme.Warn, filled: false),
                 Margin = Padding.Empty
             };
-            _btnSetDefault.Width = MeasureGlassButtonWidth(_btnSetDefault, Dpi(130));
+            _btnSetDefault.Width = MeasureGlassButtonWidth(_btnSetDefault, Dpi(120));
             _btnSetDefault.Click += OnSetDefaultClick;
 
             _heroIdentity = new FlowLayoutPanel
@@ -817,10 +870,10 @@ namespace AgVerse
                 AutoEllipsis = true,
                 UseMnemonic = false,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Size = new Size(Dpi(180), Dpi(34)),
+                Size = new Size(Dpi(180), Dpi(36)),
                 Font = GlassTheme.TypeScale.Hero,
                 ForeColor = GlassTheme.TextHi,
-                Margin = new Padding(0, 0, Dpi(8), 0)
+                Margin = new Padding(0, 0, Dpi(6), 0)
             };
 
             _pnlRenameBox = new Panel
@@ -828,7 +881,7 @@ namespace AgVerse
                 Size = new Size(Dpi(324), Dpi(30)),
                 Visible = false,
                 BackColor = Color.Transparent,
-                Margin = new Padding(0, Dpi(2), 0, 0)
+                Margin = new Padding(0, Dpi(3), 0, 0)
             };
             _txtRename = new GlassTextBox
             {
@@ -859,7 +912,7 @@ namespace AgVerse
                 Variant = ButtonVariant.Luminous,
                 Location = new Point(Dpi(188), 0),
                 Size = new Size(Dpi(64), Dpi(28)),
-                Font = GlassTheme.CreateUiFont(8.5f, FontStyle.Bold)
+                Font = GlassTheme.TypeScale.ButtonCta
             };
             _btnRenameSave.Width = MeasureGlassButtonWidth(_btnRenameSave, Dpi(56));
             _btnRenameSave.Click += (_, _) => CommitInlineRename();
@@ -870,7 +923,7 @@ namespace AgVerse
                 Variant = ButtonVariant.Secondary,
                 Location = new Point(Dpi(256), 0),
                 Size = new Size(Dpi(66), Dpi(28)),
-                Font = GlassTheme.CreateUiFont(8.5f)
+                Font = GlassTheme.TypeScale.Button
             };
             _btnRenameCancel.Width = MeasureGlassButtonWidth(_btnRenameCancel, Dpi(60));
             _btnRenameCancel.Click += (_, _) => CancelInlineRename();
@@ -882,54 +935,64 @@ namespace AgVerse
                 AccessibleName = "Rename Profile",
                 Text = "",
                 Variant = ButtonVariant.Ghost,
-                Size = new Size(Dpi(28), Dpi(28)),
+                Size = new Size(Dpi(26), Dpi(26)),
                 IconPainter = GlassIcons.Pencil,
-                Margin = new Padding(0, Dpi(3), Dpi(8), 0)
+                Margin = new Padding(0, Dpi(5), 0, 0)
             };
             _btnRenameStart.Click += (_, _) => BeginInlineRename();
             _toolTip.SetToolTip(_btnRenameStart, "Rename selected profile");
 
-            _heroStatusReadout = new StatusBadgeControl
-            {
-                Name = "lblHeroStatus",
-                Size = new Size(Dpi(120), Dpi(24)),
-                Margin = new Padding(0, Dpi(5), 0, 0)
-            };
-
-            _heroIdentity.Controls.AddRange(new Control[] { _lblHeroName, _pnlRenameBox, _btnRenameStart, _heroStatusReadout });
+            _heroIdentity.Controls.AddRange(new Control[] { _lblHeroName, _pnlRenameBox, _btnRenameStart });
             _heroTop.Controls.Add(_btnSetDefault);
             _heroTop.Controls.Add(_heroIdentity);
             _btnSetDefault.BringToFront();
 
-            // Metadata Line
-            _metaFlow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                WrapContents = true,
-                FlowDirection = FlowDirection.LeftToRight,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(4), 0, 0),
-                Margin = Padding.Empty
-            };
-
+            // Email line (quiet secondary line directly beneath hero name)
             _lblMetaEmail = new Label
             {
                 Name = "lblMetaEmail",
                 Text = Localization.T("lbl_no_account"),
+                Dock = DockStyle.Top,
                 AutoSize = true,
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Body,
                 ForeColor = GlassTheme.TextMid,
-                Margin = new Padding(0, Dpi(4), Dpi(6), 0)
+                Padding = new Padding(0, Dpi(2), 0, Dpi(4))
             };
-            _lblMetaSep1 = new Label
+
+            // Status & Hostname Row (token status + RC status on left, real hostname + Copy on right)
+            _statusHostRow = new Panel
             {
-                Text = "·",
+                Dock = DockStyle.Top,
+                Height = Dpi(28),
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty
+            };
+
+            _statusLeftFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
                 AutoSize = true,
-                ForeColor = GlassTheme.TextLo,
-                Margin = new Padding(0, Dpi(4), Dpi(6), 0)
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty,
+                Padding = new Padding(0, Dpi(3), 0, 0)
+            };
+            _tokenDot = new Panel
+            {
+                Size = new Size(Dpi(8), Dpi(18)),
+                BackColor = Color.Transparent,
+                Margin = new Padding(0, Dpi(1), Dpi(5), 0)
+            };
+            _tokenDot.Paint += (_, e) =>
+            {
+                if (_tokenDotColor == Color.Transparent) return;
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int sz = Dpi(7);
+                using var b = new SolidBrush(_tokenDotColor);
+                e.Graphics.FillEllipse(b, 0, (_tokenDot.Height - sz) / 2, sz, sz);
             };
             _lblMetaToken = new Label
             {
@@ -937,9 +1000,9 @@ namespace AgVerse
                 Text = "",
                 AutoSize = true,
                 UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Body,
-                ForeColor = GlassTheme.TextMid,
-                Margin = new Padding(0, Dpi(4), Dpi(6), 0)
+                Font = GlassTheme.TypeScale.CaptionMedium,
+                ForeColor = GlassTheme.Live,
+                Margin = new Padding(0, Dpi(2), Dpi(8), 0)
             };
             _lnkTokenRecover = new LinkLabel
             {
@@ -953,16 +1016,32 @@ namespace AgVerse
                 VisitedLinkColor = GlassTheme.LinkBlue,
                 LinkBehavior = LinkBehavior.HoverUnderline,
                 Font = GlassTheme.TypeScale.CaptionMedium,
-                Margin = new Padding(0, Dpi(5), Dpi(6), 0)
+                Margin = new Padding(0, Dpi(2), Dpi(8), 0)
             };
             _lnkTokenRecover.LinkClicked += (_, _) => OnRefreshTokenClick(this, EventArgs.Empty);
 
-            _lblMetaHostSep = new Label
+            _lblMetaRcStatus = new Label
             {
-                Text = "·",
+                Name = "lblMetaRcStatus",
+                Text = "",
                 AutoSize = true,
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Caption,
                 ForeColor = GlassTheme.TextLo,
-                Margin = new Padding(0, Dpi(4), Dpi(6), 0)
+                Margin = new Padding(0, Dpi(2), 0, 0)
+            };
+            _statusLeftFlow.Controls.AddRange(new Control[] { _tokenDot, _lblMetaToken, _lnkTokenRecover, _lblMetaRcStatus });
+
+            _hostRightFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
             };
             _lblMetaHost = new Label
             {
@@ -971,7 +1050,7 @@ namespace AgVerse
                 AutoSize = true,
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Mono,
-                ForeColor = GlassTheme.TextHi,
+                ForeColor = GlassTheme.TextMid,
                 Margin = new Padding(0, Dpi(5), Dpi(4), 0)
             };
             _btnCopyHost = new GlassButton
@@ -980,30 +1059,35 @@ namespace AgVerse
                 AccessibleName = "Copy Static Host Name",
                 Text = "",
                 Variant = ButtonVariant.Ghost,
-                Size = new Size(Dpi(28), Dpi(28)),
+                Size = new Size(Dpi(26), Dpi(26)),
                 IconPainter = GlassIcons.Copy,
                 Margin = Padding.Empty
             };
             _btnCopyHost.Click += OnCopyHostClick;
             _toolTip.SetToolTip(_btnCopyHost, Localization.T("tip_copy_host"));
+            _hostRightFlow.Controls.AddRange(new Control[] { _lblMetaHost, _btnCopyHost });
 
-            _metaFlow.Controls.AddRange(new Control[]
-            {
-                _lblMetaEmail, _lblMetaSep1, _lblMetaToken, _lnkTokenRecover,
-                _lblMetaHostSep, _lblMetaHost, _btnCopyHost
-            });
+            _statusHostRow.Controls.Add(_statusLeftFlow);
+            _statusHostRow.Controls.Add(_hostRightFlow);
 
-            // Primary CTA Row
-            _primaryCtaRow = new FlowLayoutPanel
+            // Primary CTA Row (ONE solid button + secondary outlined + overflow ...)
+            _primaryCtaRow = new Panel
             {
                 Dock = DockStyle.Top,
+                Height = Dpi(44),
+                BackColor = Color.Transparent,
+                Padding = new Padding(0, Dpi(10), 0, 0)
+            };
+            _primaryCtaLeft = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                WrapContents = true,
+                WrapContents = false,
                 FlowDirection = FlowDirection.LeftToRight,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(10), 0, 0),
-                Margin = Padding.Empty
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
             };
 
             _btnLaunch = new GlassButton
@@ -1012,10 +1096,10 @@ namespace AgVerse
                 AccessibleName = "Launch Profile",
                 Text = Localization.T("btn_launch_short"),
                 Variant = ButtonVariant.Luminous,
-                Size = new Size(Dpi(136), Dpi(32)),
+                Size = new Size(Dpi(134), Dpi(32)),
                 Font = GlassTheme.TypeScale.ButtonCta,
-                IconPainter = GlassIcons.Play,
-                Margin = new Padding(0, 0, Dpi(8), Dpi(4))
+                IconPainter = GlassIcons.PlayCircle,
+                Margin = new Padding(0, 0, Dpi(8), 0)
             };
             _btnLaunch.Click += OnLaunchProfileClick;
 
@@ -1025,10 +1109,9 @@ namespace AgVerse
                 AccessibleName = "Toggle Remote Control",
                 Text = Localization.T("btn_rc_start"),
                 Variant = ButtonVariant.Secondary,
-                Size = new Size(Dpi(114), Dpi(32)),
+                Size = new Size(Dpi(92), Dpi(32)),
                 Font = GlassTheme.TypeScale.Button,
-                IconPainter = GlassIcons.Play,
-                Margin = new Padding(0, 0, Dpi(8), Dpi(4))
+                Margin = new Padding(0, 0, Dpi(8), 0)
             };
             _btnRcToggle.Click += OnToggleSelectedRcClick;
 
@@ -1036,22 +1119,40 @@ namespace AgVerse
             {
                 Name = "btnManageProjects",
                 AccessibleName = "Manage Projects",
-                Text = Localization.T("btn_proj"),
+                Text = Localization.T("btn_projects_short") + " · 0",
                 Variant = ButtonVariant.Secondary,
-                Size = new Size(Dpi(168), Dpi(32)),
+                Size = new Size(Dpi(108), Dpi(32)),
                 Font = GlassTheme.TypeScale.Button,
-                BadgeText = "0",
-                Margin = new Padding(0, 0, 0, Dpi(4))
+                Margin = Padding.Empty
             };
             _btnManageProjects.Click += OnManageProjectsClick;
 
-            _primaryCtaRow.Controls.AddRange(new Control[] { _btnLaunch, _btnRcToggle, _btnManageProjects });
+            _primaryCtaLeft.Controls.AddRange(new Control[] { _btnLaunch, _btnRcToggle, _btnManageProjects });
 
-            // Secondary Row (custom responsive layout so right-aligned Delete wraps cleanly when narrow)
+            _btnMoreActions = new GlassButton
+            {
+                Name = "btnMoreActions",
+                AccessibleName = "More Actions",
+                Text = "",
+                Variant = ButtonVariant.Ghost,
+                Size = new Size(Dpi(28), Dpi(28)),
+                IconPainter = GlassIcons.MoreHorizontal,
+                Dock = DockStyle.Right
+            };
+            _btnMoreActions.Click += (_, _) =>
+            {
+                _profileContextMenu.Show(_btnMoreActions, new Point(0, _btnMoreActions.Height + 2));
+            };
+            _toolTip.SetToolTip(_btnMoreActions, Localization.T("tip_more_actions"));
+
+            _primaryCtaRow.Controls.Add(_primaryCtaLeft);
+            _primaryCtaRow.Controls.Add(_btnMoreActions);
+
+            // Secondary Row (quiet text actions + compact destructive trash button)
             _secondaryCtaRow = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(36),
+                Height = Dpi(34),
                 BackColor = Color.Transparent,
                 Padding = Padding.Empty
             };
@@ -1062,7 +1163,7 @@ namespace AgVerse
                 AccessibleName = "Refresh Token",
                 Text = Localization.T("btn_refresh_token"),
                 Variant = ButtonVariant.Ghost,
-                Size = new Size(Dpi(124), Dpi(28)),
+                Size = new Size(Dpi(112), Dpi(26)),
                 Font = GlassTheme.TypeScale.CaptionMedium,
                 IconPainter = GlassIcons.SyncArrows,
                 Location = new Point(0, Dpi(6))
@@ -1075,10 +1176,10 @@ namespace AgVerse
                 AccessibleName = "Create Desktop Shortcut",
                 Text = Localization.T("btn_shortcut_short"),
                 Variant = ButtonVariant.Ghost,
-                Size = new Size(Dpi(142), Dpi(28)),
+                Size = new Size(Dpi(130), Dpi(26)),
                 Font = GlassTheme.TypeScale.CaptionMedium,
                 IconPainter = GlassIcons.Monitor,
-                Location = new Point(Dpi(128), Dpi(6))
+                Location = new Point(Dpi(116), Dpi(6))
             };
             _btnShortcut.Click += OnCreateShortcutClick;
 
@@ -1086,30 +1187,31 @@ namespace AgVerse
             {
                 Name = "btnDeleteProfile",
                 AccessibleName = "Delete Profile",
-                Text = Localization.T("btn_del"),
+                Text = "",
                 Variant = ButtonVariant.GhostDanger,
-                Size = new Size(Dpi(124), Dpi(28)),
-                Font = GlassTheme.TypeScale.CaptionMedium,
+                Size = new Size(Dpi(28), Dpi(28)),
                 IconPainter = GlassIcons.Trash,
-                Location = new Point(Dpi(300), Dpi(6))
+                Location = new Point(Dpi(300), Dpi(5))
             };
             _btnDelete.Click += OnDeleteProfileClick;
+            _toolTip.SetToolTip(_btnDelete, Localization.T("tip_delete_profile"));
 
             _secondaryCtaRow.Controls.AddRange(new Control[] { _btnRefreshToken, _btnShortcut, _btnDelete });
 
             // Note: Dock.Top order is reverse of control addition order
             _zoneProfile.Controls.Add(_secondaryCtaRow);
             _zoneProfile.Controls.Add(_primaryCtaRow);
-            _zoneProfile.Controls.Add(_metaFlow);
+            _zoneProfile.Controls.Add(_statusHostRow);
+            _zoneProfile.Controls.Add(_lblMetaEmail);
             _zoneProfile.Controls.Add(_heroTop);
 
-            // Zone 2: Remote Control & Session Tokens
+            // Zone 2: Remote Control (flat hairline-separated, no cards)
             _zoneGlobalRc = new Panel
             {
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(14), 0, Dpi(12))
+                Padding = new Padding(0, Dpi(12), 0, Dpi(10))
             };
             _zoneGlobalRc.Paint += (_, e) =>
             {
@@ -1120,7 +1222,7 @@ namespace AgVerse
             var rcZoneHead = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(22),
+                Height = Dpi(24),
                 BackColor = Color.Transparent
             };
             _lblSecRcTokens = new Label
@@ -1148,49 +1250,68 @@ namespace AgVerse
             _rcMetricRow = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(32),
-                Padding = new Padding(0, Dpi(4), 0, 0),
+                Height = Dpi(46),
+                Padding = new Padding(0, Dpi(4), 0, Dpi(2)),
                 BackColor = Color.Transparent
             };
+
+            _rcMetricCols = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.Transparent
+            };
+            _lblMetricLiveCap = new Label { Text = Localization.T("lbl_metric_live"), AutoSize = true, UseMnemonic = false, Font = GlassTheme.TypeScale.Caption, ForeColor = GlassTheme.TextLo, Location = new Point(0, 0) };
+            _lblMetricLiveVal = new Label { Name = "lblMetricLiveVal", Text = "0", AutoSize = true, UseMnemonic = false, Font = GlassTheme.TypeScale.MetricValue, ForeColor = GlassTheme.TextHi, Location = new Point(0, Dpi(17)) };
+
+            _lblMetricHeadlessCap = new Label { Text = Localization.T("lbl_metric_headless"), AutoSize = true, UseMnemonic = false, Font = GlassTheme.TypeScale.Caption, ForeColor = GlassTheme.TextLo, Location = new Point(Dpi(110), 0) };
+            _lblMetricHeadlessVal = new Label { Name = "lblMetricHeadlessVal", Text = "0", AutoSize = true, UseMnemonic = false, Font = GlassTheme.TypeScale.MetricValue, ForeColor = GlassTheme.TextHi, Location = new Point(Dpi(110), Dpi(17)) };
+
+            _lblMetricMemCap = new Label { Text = Localization.T("lbl_metric_memory"), AutoSize = true, UseMnemonic = false, Font = GlassTheme.TypeScale.Caption, ForeColor = GlassTheme.TextLo, Location = new Point(Dpi(220), 0) };
+            _lblMetricMemVal = new Label { Name = "lblMetricMemVal", Text = "0 MB", AutoSize = true, UseMnemonic = false, Font = GlassTheme.TypeScale.MetricValue, ForeColor = GlassTheme.TextHi, Location = new Point(Dpi(220), Dpi(17)) };
+
+            _rcMetricCols.Controls.AddRange(new Control[]
+            {
+                _lblMetricLiveCap, _lblMetricLiveVal,
+                _lblMetricHeadlessCap, _lblMetricHeadlessVal,
+                _lblMetricMemCap, _lblMetricMemVal
+            });
+
             _btnRemoteControl = new GlassButton
             {
                 Name = "btnRemoteControl",
-                AccessibleName = "Open Remote Control Manager",
+                AccessibleName = "Manage Remote Control",
                 Text = Localization.T("btn_rc_manager"),
                 Variant = ButtonVariant.Secondary,
-                Dock = DockStyle.Right,
-                Width = Dpi(164),
-                Height = Dpi(28),
-                Font = GlassTheme.TypeScale.CaptionMedium
+                Dock = DockStyle.None,
+                Width = Dpi(102),
+                Height = Dpi(30),
+                Font = GlassTheme.TypeScale.Button
             };
-            _btnRemoteControl.Width = MeasureGlassButtonWidth(_btnRemoteControl, Dpi(148));
             _btnRemoteControl.Click += OnOpenRemoteControlClick;
             _toolTip.SetToolTip(_btnRemoteControl, "Manage headless Remote Control hosts across all profiles (~140 MB private RAM/profile, static link)");
 
-            _lblRcMetrics = new Label
-            {
-                Name = "lblRcMetrics",
-                Text = "0 headless · 0 MB  |  0 live",
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Font = GlassTheme.TypeScale.MonoSmall,
-                ForeColor = GlassTheme.TextMid
-            };
-            _rcMetricRow.Controls.Add(_lblRcMetrics);
+            _rcMetricRow.Controls.Add(_rcMetricCols);
             _rcMetricRow.Controls.Add(_btnRemoteControl);
+            _btnRemoteControl.BringToFront();
 
-            var awakeRow = new FlowLayoutPanel
+            _lblRcBreakdown = new Label
             {
+                Name = "lblRcBreakdown",
+                Text = "App RC 0 · Retrying 0 · Starting 0 · Auth errors 0",
                 Dock = DockStyle.Top,
                 AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                WrapContents = true,
-                FlowDirection = FlowDirection.LeftToRight,
+                UseMnemonic = false,
+                Font = GlassTheme.TypeScale.Caption,
+                ForeColor = GlassTheme.TextLo,
+                Padding = new Padding(0, Dpi(2), 0, Dpi(4))
+            };
+
+            _awakeRow = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = Dpi(28),
                 BackColor = GlassTheme.Shell,
-                Padding = new Padding(0, Dpi(8), 0, Dpi(10)),
-                Margin = Padding.Empty
+                Padding = Padding.Empty
             };
             _swKeepAwake = new GlassToggleSwitch
             {
@@ -1198,7 +1319,7 @@ namespace AgVerse
                 AccessibleName = "Keep PC awake",
                 Checked = AntigravityCore.GetRcKeepAwakeConfig(),
                 BackColor = GlassTheme.Shell,
-                Margin = new Padding(0, Dpi(1), Dpi(8), 0)
+                Size = new Size(Dpi(32), Dpi(18))
             };
             _swKeepAwake.CheckedChanged += (_, _) =>
             {
@@ -1206,91 +1327,46 @@ namespace AgVerse
                 AntigravityCore.SetRcKeepAwakeConfig(_swKeepAwake.Checked);
                 UpdatePowerKeepAwake();
             };
+            _awakeRow.Resize += (_, _) =>
+            {
+                _swKeepAwake.Location = new Point(
+                    Math.Max(0, _awakeRow.ClientSize.Width - _swKeepAwake.Width),
+                    Math.Max(0, (_awakeRow.ClientSize.Height - _swKeepAwake.Height) / 2));
+            };
             _lblKeepAwake = new Label
             {
                 Text = Localization.T("lbl_keep_awake"),
-                AutoSize = true,
+                Dock = DockStyle.Fill,
                 UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Label,
-                ForeColor = GlassTheme.TextHi,
-                Margin = new Padding(0, Dpi(1), Dpi(6), 0)
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = GlassTheme.TypeScale.Body,
+                ForeColor = GlassTheme.TextHi
             };
-            var lblAwakeDot = new Label
-            {
-                Text = "·",
-                AutoSize = true,
-                ForeColor = GlassTheme.TextLo,
-                Margin = new Padding(0, Dpi(1), Dpi(6), 0)
-            };
-            _lblKeepAwakeSub = new Label
-            {
-                Name = "lblKeepAwakeSub",
-                Text = Localization.T("lbl_keep_awake_sub"),
-                AutoSize = true,
-                UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Caption,
-                ForeColor = GlassTheme.TextLo,
-                Margin = new Padding(0, Dpi(2), 0, 0)
-            };
-            awakeRow.Controls.AddRange(new Control[] { _swKeepAwake, _lblKeepAwake, lblAwakeDot, _lblKeepAwakeSub });
+            _toolTip.SetToolTip(_lblKeepAwake, Localization.T("lbl_keep_awake_sub"));
+            _toolTip.SetToolTip(_swKeepAwake, Localization.T("lbl_keep_awake_sub"));
+            _awakeRow.Controls.Add(_lblKeepAwake);
+            _awakeRow.Controls.Add(_swKeepAwake);
+            _swKeepAwake.BringToFront();
 
             _pnlTokensRow = new Panel
             {
                 Name = "pnlTokensRow",
                 Dock = DockStyle.Top,
-                Height = Dpi(42),
-                Padding = Padding.Empty,
+                Height = Dpi(34),
+                Padding = new Padding(0, Dpi(4), 0, 0),
                 BackColor = Color.Transparent
             };
-            _pnlTokensRow.Paint += (_, e) =>
-            {
-                using var pen = new Pen(GlassTheme.Hairline, 1f);
-                e.Graphics.DrawLine(pen, 0, 0, _pnlTokensRow.Width, 0);
-            };
 
-            _tokenMetaPanel = new FlowLayoutPanel
-            {
-                Name = "pnlTokenMeta",
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Size = Size.Empty,
-                WrapContents = true,
-                FlowDirection = FlowDirection.LeftToRight,
-                BackColor = GlassTheme.Shell,
-                Margin = Padding.Empty,
-                Padding = Padding.Empty,
-                Location = new Point(0, Dpi(14))
-            };
             _lblTokenVault = new Label
             {
                 Text = Localization.T("lbl_token_vault"),
                 AutoSize = true,
                 UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Label,
-                ForeColor = GlassTheme.TextMid,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Margin = new Padding(0, 0, Dpi(6), 0)
-            };
-            var lblTokDot = new Label
-            {
-                Text = "·",
-                AutoSize = true,
+                Font = GlassTheme.TypeScale.CaptionMedium,
                 ForeColor = GlassTheme.TextLo,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Margin = new Padding(0, 0, Dpi(6), 0)
+                TextAlign = ContentAlignment.MiddleLeft
             };
-            _lblTokenVaultSub = new Label
-            {
-                Name = "lblTokenVaultSub",
-                Text = Localization.T("lbl_token_vault_sub"),
-                AutoSize = true,
-                UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Caption,
-                ForeColor = GlassTheme.TextLo,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Margin = Padding.Empty
-            };
-            _tokenMetaPanel.Controls.AddRange(new Control[] { _lblTokenVault, lblTokDot, _lblTokenVaultSub });
+            _toolTip.SetToolTip(_lblTokenVault, Localization.T("lbl_token_vault_sub"));
 
             _tokenBtnGroup = new FlowLayoutPanel
             {
@@ -1308,11 +1384,12 @@ namespace AgVerse
             {
                 Name = "btnExportToken",
                 AccessibleName = "Export Tokens",
-                Text = Localization.T("btn_export_token") + " ▾",
-                Variant = ButtonVariant.Secondary,
-                Size = new Size(Dpi(130), Dpi(28)),
+                Text = Localization.T("btn_export_token"),
+                Variant = ButtonVariant.Ghost,
+                Size = new Size(Dpi(74), Dpi(26)),
                 Font = GlassTheme.TypeScale.CaptionMedium,
-                Margin = new Padding(0, 0, Dpi(6), 0)
+                IconPainter = GlassIcons.Upload,
+                Margin = new Padding(0, 0, Dpi(4), 0)
             };
             _btnExportToken.Click += OnExportTokenClick;
             _toolTip.SetToolTip(_btnExportToken, "Export selected profile, all profiles, or default IDE session token to JSON");
@@ -1322,9 +1399,10 @@ namespace AgVerse
                 Name = "btnImportToken",
                 AccessibleName = "Import Tokens",
                 Text = Localization.T("btn_import_token"),
-                Variant = ButtonVariant.Secondary,
-                Size = new Size(Dpi(118), Dpi(28)),
+                Variant = ButtonVariant.Ghost,
+                Size = new Size(Dpi(74), Dpi(26)),
                 Font = GlassTheme.TypeScale.CaptionMedium,
+                IconPainter = GlassIcons.Download,
                 Margin = Padding.Empty
             };
             _btnImportToken.Click += OnImportTokenClick;
@@ -1333,11 +1411,12 @@ namespace AgVerse
             _tokenBtnGroup.Controls.Add(_btnExportToken);
             _tokenBtnGroup.Controls.Add(_btnImportToken);
 
-            _pnlTokensRow.Controls.Add(_tokenMetaPanel);
+            _pnlTokensRow.Controls.Add(_lblTokenVault);
             _pnlTokensRow.Controls.Add(_tokenBtnGroup);
 
             _zoneGlobalRc.Controls.Add(_pnlTokensRow);
-            _zoneGlobalRc.Controls.Add(awakeRow);
+            _zoneGlobalRc.Controls.Add(_awakeRow);
+            _zoneGlobalRc.Controls.Add(_lblRcBreakdown);
             _zoneGlobalRc.Controls.Add(_rcMetricRow);
             _zoneGlobalRc.Controls.Add(rcZoneHead);
 
@@ -1347,7 +1426,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(14), 0, Dpi(6))
+                Padding = new Padding(0, Dpi(12), 0, Dpi(4))
             };
             _zoneIdeDefaults.Paint += (_, e) =>
             {
@@ -1358,7 +1437,7 @@ namespace AgVerse
             var ideHead = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(24),
+                Height = Dpi(26),
                 BackColor = Color.Transparent
             };
             _lblSecIdeDefaults = new Label
@@ -1380,6 +1459,7 @@ namespace AgVerse
                 ForeColor = GlassTheme.TextLo,
                 TextAlign = ContentAlignment.MiddleRight
             };
+            _toolTip.SetToolTip(_lblIdeDefaultsScope, "Applied to all profiles and Master ~/.gemini");
             ideHead.Controls.Add(_lblSecIdeDefaults);
             ideHead.Controls.Add(_lblIdeDefaultsScope);
 
@@ -1390,7 +1470,7 @@ namespace AgVerse
                 ColumnCount = 2,
                 RowCount = 2,
                 BackColor = GlassTheme.Shell,
-                Padding = new Padding(0, Dpi(6), 0, 0),
+                Padding = new Padding(0, Dpi(4), 0, 0),
                 Margin = Padding.Empty
             };
             _defaultsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
@@ -1398,18 +1478,18 @@ namespace AgVerse
             _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _defaultsGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            // Verbose switch row
+            // Verbose mode flat toggle row (no subtitle; explanation in tooltip)
             _verboseCell = new Panel
             {
                 Dock = DockStyle.Fill,
-                Height = Dpi(42),
+                Height = Dpi(32),
                 Margin = new Padding(0, 0, Dpi(16), Dpi(8)),
                 BackColor = GlassTheme.Shell
             };
             _swVerbose = new GlassToggleSwitch
             {
                 Name = "swVerboseMode",
-                AccessibleName = "Verbose Mode",
+                AccessibleName = "Verbose mode",
                 Checked = AntigravityCore.GetVerboseModeConfig(),
                 BackColor = GlassTheme.Shell,
                 Size = new Size(Dpi(32), Dpi(18))
@@ -1419,37 +1499,28 @@ namespace AgVerse
             {
                 _swVerbose.Location = new Point(
                     Math.Max(0, _verboseCell.ClientSize.Width - _swVerbose.Width),
-                    Math.Max(0, (_verboseCell.ClientSize.Height - _swVerbose.Height) / 2 - Dpi(2)));
+                    Math.Max(0, (_verboseCell.ClientSize.Height - _swVerbose.Height) / 2));
             };
-            _verboseText = new Panel { Dock = DockStyle.Fill, AutoSize = true, BackColor = GlassTheme.Shell, Padding = new Padding(0, 0, Dpi(42), 0) };
             _lblVerboseTitle = new Label
             {
                 Text = Localization.T("lbl_verbose_title"),
-                Dock = DockStyle.Top,
-                AutoSize = true,
+                Dock = DockStyle.Fill,
                 UseMnemonic = false,
-                Font = GlassTheme.TypeScale.BodyMedium,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = GlassTheme.TypeScale.Body,
                 ForeColor = GlassTheme.TextHi
             };
-            _lblVerboseSub = new Label
-            {
-                Text = Localization.T("lbl_verbose_sub"),
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Caption,
-                ForeColor = GlassTheme.TextLo
-            };
-            _verboseText.Controls.Add(_lblVerboseSub);
-            _verboseText.Controls.Add(_lblVerboseTitle);
+            _toolTip.SetToolTip(_lblVerboseTitle, Localization.T("lbl_verbose_sub"));
+            _toolTip.SetToolTip(_swVerbose, Localization.T("lbl_verbose_sub"));
+            _verboseCell.Controls.Add(_lblVerboseTitle);
             _verboseCell.Controls.Add(_swVerbose);
-            _verboseCell.Controls.Add(_verboseText);
+            _swVerbose.BringToFront();
 
-            // Context & quota indicator row
+            // Context & quota indicator flat toggle row (no subtitle; explanation in tooltip)
             _quotaCell = new Panel
             {
                 Dock = DockStyle.Fill,
-                Height = Dpi(42),
+                Height = Dpi(32),
                 Margin = new Padding(Dpi(8), 0, 0, Dpi(8)),
                 BackColor = GlassTheme.Shell
             };
@@ -1470,37 +1541,28 @@ namespace AgVerse
             {
                 _swContextIndicator.Location = new Point(
                     Math.Max(0, _quotaCell.ClientSize.Width - _swContextIndicator.Width),
-                    Math.Max(0, (_quotaCell.ClientSize.Height - _swContextIndicator.Height) / 2 - Dpi(2)));
+                    Math.Max(0, (_quotaCell.ClientSize.Height - _swContextIndicator.Height) / 2));
             };
-            _quotaText = new Panel { Dock = DockStyle.Fill, AutoSize = true, BackColor = GlassTheme.Shell, Padding = new Padding(0, 0, Dpi(42), 0) };
             _lblQuotaTitle = new Label
             {
                 Text = Localization.T("lbl_quota_ind_title"),
-                Dock = DockStyle.Top,
-                AutoSize = true,
+                Dock = DockStyle.Fill,
                 UseMnemonic = false,
-                Font = GlassTheme.TypeScale.BodyMedium,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = GlassTheme.TypeScale.Body,
                 ForeColor = GlassTheme.TextHi
             };
-            _lblQuotaSub = new Label
-            {
-                Text = Localization.T("lbl_quota_ind_sub"),
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                UseMnemonic = false,
-                Font = GlassTheme.TypeScale.Caption,
-                ForeColor = GlassTheme.TextLo
-            };
-            _quotaText.Controls.Add(_lblQuotaSub);
-            _quotaText.Controls.Add(_lblQuotaTitle);
+            _toolTip.SetToolTip(_lblQuotaTitle, Localization.T("lbl_quota_ind_sub"));
+            _toolTip.SetToolTip(_swContextIndicator, Localization.T("lbl_quota_ind_sub"));
+            _quotaCell.Controls.Add(_lblQuotaTitle);
             _quotaCell.Controls.Add(_swContextIndicator);
-            _quotaCell.Controls.Add(_quotaText);
+            _swContextIndicator.BringToFront();
 
             // Conversation width cell
             var widthCell = new Panel
             {
                 Dock = DockStyle.Fill,
-                Height = Dpi(68),
+                Height = Dpi(58),
                 Margin = new Padding(0, 0, Dpi(16), 0),
                 BackColor = GlassTheme.Shell
             };
@@ -1519,7 +1581,7 @@ namespace AgVerse
                 AccessibleName = "Conversation width",
                 Dock = DockStyle.Top,
                 Height = Dpi(30),
-                Font = GlassTheme.TypeScale.Button
+                Font = GlassTheme.TypeScale.Body
             };
             PopulateConversationWidthItems(preserveSelection: false);
             string curWidth = AntigravityCore.GetConversationWidthConfig();
@@ -1547,7 +1609,7 @@ namespace AgVerse
             widthCell.Controls.Add(_cbConvWidth);
             widthCell.Controls.Add(_lblConvWidth);
 
-            // Default permissions cell
+            // Default permissions cell (consequence warning stays visible per spec)
             var permCell = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -1555,34 +1617,15 @@ namespace AgVerse
                 Margin = new Padding(Dpi(8), 0, 0, 0),
                 BackColor = GlassTheme.Shell
             };
-            _permHead = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = Dpi(20),
-                BackColor = GlassTheme.Shell
-            };
             _lblDefaultPerms = new Label
             {
                 Text = Localization.T("lbl_default_perms"),
-                Dock = DockStyle.Left,
-                AutoSize = true,
+                Dock = DockStyle.Top,
+                Height = Dpi(20),
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Label,
                 ForeColor = GlassTheme.TextMid
             };
-            _lblTurboWarn = new Label
-            {
-                Name = "lblTurboWarn",
-                Text = "● " + Localization.T("lbl_turbo_warn"),
-                Dock = DockStyle.Right,
-                AutoSize = true,
-                UseMnemonic = false,
-                Font = GlassTheme.TypeScale.CaptionMedium,
-                ForeColor = GlassTheme.Warn,
-                TextAlign = ContentAlignment.MiddleRight
-            };
-            _permHead.Controls.Add(_lblDefaultPerms);
-            _permHead.Controls.Add(_lblTurboWarn);
 
             _cbPermissionPreset = new GlassComboBox
             {
@@ -1590,7 +1633,7 @@ namespace AgVerse
                 AccessibleName = "Default permissions",
                 Dock = DockStyle.Top,
                 Height = Dpi(30),
-                Font = GlassTheme.TypeScale.Button
+                Font = GlassTheme.TypeScale.Body
             };
             PopulatePermissionPresetItems(preserveSelection: false);
             string curPreset = AntigravityCore.GetPermissionPresetConfig();
@@ -1603,23 +1646,23 @@ namespace AgVerse
             };
             _isUpdatingPresetCombo = false;
             _cbPermissionPreset.SelectedIndexChanged += OnPermissionPresetChanged;
-            _toolTip.SetToolTip(_cbPermissionPreset, "Applied globally to all profiles, Master ~/.gemini, and resets per-project overrides so every folder inherits this default. Turbo disables the terminal sandbox (deny rules still apply).");
-            _lblTurboWarn.Visible = _cbPermissionPreset.SelectedIndex == 0;
+            _toolTip.SetToolTip(_cbPermissionPreset, "Applied globally to all profiles, Master ~/.gemini, and resets per-project overrides. Turbo disables the terminal sandbox (deny rules still apply).");
 
             _lblPermResetNote = new Label
             {
+                Name = "lblPermResetNote",
                 Text = Localization.T("lbl_perm_reset_note"),
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.Caption,
-                ForeColor = GlassTheme.TextLo,
-                Padding = new Padding(0, Dpi(4), 0, 0)
+                ForeColor = _cbPermissionPreset.SelectedIndex == 0 ? GlassTheme.Warn : GlassTheme.TextLo,
+                Padding = new Padding(0, Dpi(5), 0, 0)
             };
 
             permCell.Controls.Add(_lblPermResetNote);
             permCell.Controls.Add(_cbPermissionPreset);
-            permCell.Controls.Add(_permHead);
+            permCell.Controls.Add(_lblDefaultPerms);
 
             _defaultsGrid.Controls.Add(_verboseCell, 0, 0);
             _defaultsGrid.Controls.Add(_quotaCell, 1, 0);
@@ -1657,12 +1700,11 @@ namespace AgVerse
             _inspectorScrollPanel.SuspendLayout();
             try
             {
-                if (_lblBrandSub != null)
-                {
-                    _lblBrandSub.Visible = ClientSize.Width >= Dpi(680);
-                }
-
                 bool twoPane = ClientSize.Width >= Dpi(760);
+                int minSidebarW = Dpi(240);
+                int maxSidebarW = Math.Min(Dpi(520), Math.Max(minSidebarW, _workspacePanel.ClientSize.Width - Dpi(360)));
+                int targetSidebarW = Math.Clamp(Dpi(_savedSidebarWidthLogical), minSidebarW, maxSidebarW);
+
                 if (twoPane != _isTwoPaneLayout)
                 {
                     _isTwoPaneLayout = twoPane;
@@ -1670,18 +1712,27 @@ namespace AgVerse
                     if (_isTwoPaneLayout)
                     {
                         _sidebarPanel.Dock = DockStyle.Left;
-                        _sidebarPanel.Width = Dpi(316);
+                        _sidebarPanel.Width = targetSidebarW;
+                        if (_sidebarSplitter != null) _sidebarSplitter.Visible = true;
                     }
                     else
                     {
+                        if (_sidebarSplitter != null) _sidebarSplitter.Visible = false;
                         _sidebarPanel.Dock = DockStyle.Top;
                         _sidebarPanel.Height = Math.Clamp(Dpi(240), Dpi(185), Math.Max(Dpi(200), _workspacePanel.ClientSize.Height / 2 - Dpi(16)));
                     }
                     _sidebarPanel.ResumeLayout(false);
                     _sidebarPanel.Invalidate();
                 }
-                else if (!_isTwoPaneLayout)
+                else if (_isTwoPaneLayout)
                 {
+                    if (_sidebarSplitter != null) _sidebarSplitter.Visible = true;
+                    if (!_isDraggingSplitter && _sidebarPanel.Width != targetSidebarW)
+                        _sidebarPanel.Width = targetSidebarW;
+                }
+                else
+                {
+                    if (_sidebarSplitter != null) _sidebarSplitter.Visible = false;
                     int targetH = Math.Clamp(Dpi(240), Dpi(185), Math.Max(Dpi(200), _workspacePanel.ClientSize.Height / 2 - Dpi(16)));
                     if (_sidebarPanel.Height != targetH)
                         _sidebarPanel.Height = targetH;
@@ -1781,8 +1832,8 @@ namespace AgVerse
         {
             bool narrowInspector = availW < Dpi(600);
 
-            int padX = narrowInspector ? Dpi(16) : Dpi(26);
-            _inspectorContent.Padding = new Padding(padX, Dpi(14), padX, Dpi(12));
+            int padX = narrowInspector ? Dpi(16) : Dpi(24);
+            _inspectorContent.Padding = new Padding(padX, Dpi(12), padX, Dpi(8));
             int innerW = Math.Max(Dpi(260), availW - padX * 2);
 
             // 1. Hero Top (single-line ellipsized name OR inline rename box)
@@ -1814,10 +1865,9 @@ namespace AgVerse
                         Math.Max(0, (heroLineH - _btnSetDefault.Height) / 2));
                     _btnSetDefault.BringToFront();
 
-                    int statusW = _heroStatusReadout != null && _heroStatusReadout.Visible ? _heroStatusReadout.Width + Dpi(8) : 0;
-                    int renameW = _btnRenameStart != null && _btnRenameStart.Visible ? _btnRenameStart.Width + Dpi(8) : 0;
+                    int renameW = _btnRenameStart != null && _btnRenameStart.Visible ? _btnRenameStart.Width + Dpi(6) : 0;
                     int defW = _btnSetDefault != null && _btnSetDefault.Visible ? _btnSetDefault.Width + Dpi(14) : 0;
-                    int maxNameW = Math.Max(Dpi(64), innerW - defW - renameW - statusW);
+                    int maxNameW = Math.Max(Dpi(64), innerW - defW - renameW);
                     // Measure WITHOUT NoPadding so it matches WinForms Label GDI rendering overhang and never clips
                     int measuredNameW = TextRenderer.MeasureText(
                         _lblHeroName.Text ?? "",
@@ -1827,91 +1877,79 @@ namespace AgVerse
                     _lblHeroName.Size = new Size(Math.Min(measuredNameW, maxNameW), heroLineH);
 
                     if (_btnRenameStart != null)
-                        _btnRenameStart.Margin = new Padding(0, Math.Max(0, (heroLineH - _btnRenameStart.Height) / 2), Dpi(8), 0);
-                    if (_heroStatusReadout != null)
-                        _heroStatusReadout.Margin = new Padding(0, Math.Max(0, (heroLineH - _heroStatusReadout.Height) / 2), 0, 0);
+                        _btnRenameStart.Margin = new Padding(0, Math.Max(0, (heroLineH - _btnRenameStart.Height) / 2), 0, 0);
                 }
             }
 
             // 2. Primary CTA Row button widths
-            if (_btnLaunch != null && _btnRcToggle != null && _btnManageProjects != null)
+            if (_btnLaunch != null && _btnRcToggle != null && _btnManageProjects != null && _btnMoreActions != null)
             {
                 _btnLaunch.Size = new Size(MeasureGlassButtonWidth(_btnLaunch, Dpi(124)), Dpi(32));
-                _btnRcToggle.Size = new Size(MeasureGlassButtonWidth(_btnRcToggle, Dpi(106)), Dpi(32));
-                _btnManageProjects.Size = new Size(MeasureGlassButtonWidth(_btnManageProjects, Dpi(148)), Dpi(32));
+                _btnRcToggle.Size = new Size(MeasureGlassButtonWidth(_btnRcToggle, Dpi(84)), Dpi(32));
+                _btnManageProjects.Size = new Size(MeasureGlassButtonWidth(_btnManageProjects, Dpi(100)), Dpi(32));
+                _btnMoreActions.Location = new Point(Math.Max(0, innerW - _btnMoreActions.Width), Dpi(12));
+                _primaryCtaRow.Height = Dpi(44);
             }
 
-            // 3. Secondary CTA Row (right-aligned Delete when it fits; wraps cleanly when narrow)
+            // 3. Secondary CTA Row (quiet text actions + right-aligned compact Delete icon button)
             if (_secondaryCtaRow != null && _btnRefreshToken != null && _btnShortcut != null && _btnDelete != null)
             {
-                _btnRefreshToken.Size = new Size(MeasureGlassButtonWidth(_btnRefreshToken, Dpi(110)), Dpi(28));
-                _btnShortcut.Size = new Size(MeasureGlassButtonWidth(_btnShortcut, Dpi(120)), Dpi(28));
-                _btnDelete.Size = new Size(MeasureGlassButtonWidth(_btnDelete, Dpi(108)), Dpi(28));
+                _btnRefreshToken.Size = new Size(MeasureGlassButtonWidth(_btnRefreshToken, Dpi(108)), Dpi(26));
+                _btnShortcut.Size = new Size(MeasureGlassButtonWidth(_btnShortcut, Dpi(124)), Dpi(26));
+                _btnDelete.Size = new Size(Dpi(28), Dpi(28));
 
-                int gap = Dpi(4);
-                int topY = Dpi(4);
+                int gap = Dpi(8);
+                int topY = Dpi(5);
                 _btnRefreshToken.Location = new Point(0, topY);
                 int nextX = _btnRefreshToken.Right + gap;
                 int shortcutY = topY;
-                if (nextX + _btnShortcut.Width > innerW)
+                if (nextX + _btnShortcut.Width + Dpi(36) > innerW)
                 {
                     nextX = 0;
-                    shortcutY = _btnRefreshToken.Bottom + Dpi(6);
+                    shortcutY = _btnRefreshToken.Bottom + Dpi(4);
                 }
                 _btnShortcut.Location = new Point(nextX, shortcutY);
-
-                if (shortcutY == topY && _btnShortcut.Right + Dpi(8) + _btnDelete.Width <= innerW)
-                {
-                    _btnDelete.Location = new Point(innerW - _btnDelete.Width, topY);
-                }
-                else if (_btnShortcut.Right + Dpi(8) + _btnDelete.Width <= innerW)
-                {
-                    _btnDelete.Location = new Point(innerW - _btnDelete.Width, shortcutY);
-                }
-                else
-                {
-                    _btnDelete.Location = new Point(0, _btnShortcut.Bottom + Dpi(6));
-                }
-                _secondaryCtaRow.Height = _btnDelete.Bottom + Dpi(2);
+                _btnDelete.Location = new Point(Math.Max(0, innerW - _btnDelete.Width), shortcutY - Dpi(1));
+                _secondaryCtaRow.Height = Math.Max(_btnShortcut.Bottom, _btnDelete.Bottom) + Dpi(4);
             }
 
-            // 4. Zone 2: RC Row & Token Vault Row (prevents vertical clipping when _lblTokenVaultSub wraps)
-            if (_btnRemoteControl != null)
+            // 4. Zone 2: Open RC Metrics & Session Tokens row
+            if (_btnRemoteControl != null && _rcMetricRow != null && _rcMetricCols != null)
             {
-                _btnRemoteControl.Width = MeasureGlassButtonWidth(_btnRemoteControl, Dpi(148));
+                _btnRemoteControl.Size = new Size(MeasureGlassButtonWidth(_btnRemoteControl, Dpi(96)), Dpi(30));
+                _btnRemoteControl.Location = new Point(
+                    Math.Max(0, innerW - _btnRemoteControl.Width),
+                    Math.Max(0, (_rcMetricRow.Height - _btnRemoteControl.Height) / 2));
+
+                int colsAvailW = Math.Max(Dpi(180), innerW - _btnRemoteControl.Width - Dpi(16));
+                int colStep = Math.Clamp(colsAvailW / 3, Dpi(68), Dpi(136));
+                _lblMetricLiveCap.Location = new Point(0, 0);
+                _lblMetricLiveVal.Location = new Point(0, Dpi(17));
+                _lblMetricHeadlessCap.Location = new Point(colStep, 0);
+                _lblMetricHeadlessVal.Location = new Point(colStep, Dpi(17));
+                _lblMetricMemCap.Location = new Point(colStep * 2, 0);
+                _lblMetricMemVal.Location = new Point(colStep * 2, Dpi(17));
             }
 
-            if (_pnlTokensRow != null && _tokenMetaPanel != null && _tokenBtnGroup != null)
+            if (_pnlTokensRow != null && _lblTokenVault != null && _tokenBtnGroup != null)
             {
-                _btnExportToken.Size = new Size(MeasureGlassButtonWidth(_btnExportToken, Dpi(116)), Dpi(28));
-                _btnImportToken.Size = new Size(MeasureGlassButtonWidth(_btnImportToken, Dpi(106)), Dpi(28));
-                int btnGroupW = _btnExportToken.Width + Dpi(6) + _btnImportToken.Width;
+                _btnExportToken.Size = new Size(MeasureGlassButtonWidth(_btnExportToken, Dpi(72)), Dpi(26));
+                _btnImportToken.Size = new Size(MeasureGlassButtonWidth(_btnImportToken, Dpi(72)), Dpi(26));
+                int btnGroupW = _btnExportToken.Width + Dpi(4) + _btnImportToken.Width;
                 int btnGroupH = Math.Max(_btnExportToken.Height, _btnImportToken.Height);
-                int topPad = Dpi(10);
+                int topPad = Dpi(6);
 
-                int metaAvailW = innerW - btnGroupW - Dpi(12);
-                if (metaAvailW >= Dpi(140))
+                if (innerW >= btnGroupW + Dpi(110))
                 {
-                    _lblTokenVaultSub.MaximumSize = new Size(metaAvailW, 0);
-                    _tokenMetaPanel.MaximumSize = new Size(metaAvailW, 0);
-                    Size metaPref = _tokenMetaPanel.GetPreferredSize(new Size(metaAvailW, 0));
-                    int metaY = topPad + Math.Max(0, (btnGroupH - metaPref.Height) / 2);
-                    _tokenMetaPanel.Location = new Point(0, metaY);
-                    _tokenMetaPanel.Size = new Size(metaAvailW, metaPref.Height);
-
+                    _lblTokenVault.Location = new Point(0, topPad + Math.Max(0, (btnGroupH - _lblTokenVault.Height) / 2));
                     _tokenBtnGroup.Location = new Point(innerW - btnGroupW, topPad);
                     _tokenBtnGroup.Size = new Size(btnGroupW, btnGroupH);
-                    _pnlTokensRow.Height = Math.Max(_tokenMetaPanel.Bottom, _tokenBtnGroup.Bottom) + Dpi(2);
+                    _pnlTokensRow.Height = topPad + btnGroupH + Dpi(2);
                 }
                 else
                 {
-                    _lblTokenVaultSub.MaximumSize = new Size(innerW, 0);
-                    _tokenMetaPanel.MaximumSize = new Size(innerW, 0);
-                    Size metaPref = _tokenMetaPanel.GetPreferredSize(new Size(innerW, 0));
-                    _tokenMetaPanel.Location = new Point(0, topPad);
-                    _tokenMetaPanel.Size = new Size(innerW, metaPref.Height);
-
-                    _tokenBtnGroup.Location = new Point(0, _tokenMetaPanel.Bottom + Dpi(8));
+                    _lblTokenVault.Location = new Point(0, topPad);
+                    _tokenBtnGroup.Location = new Point(0, _lblTokenVault.Bottom + Dpi(4));
                     _tokenBtnGroup.Size = new Size(btnGroupW, btnGroupH);
                     _pnlTokensRow.Height = _tokenBtnGroup.Bottom + Dpi(2);
                 }
@@ -1966,24 +2004,14 @@ namespace AgVerse
                     _defaultsGrid.ResumeLayout(true);
                 }
 
-                int colW = desiredCols == 1 ? innerW : Math.Max(Dpi(160), (innerW - Dpi(24)) / 2);
-                int switchReserve = Dpi(42);
-                if (_lblVerboseTitle != null && _lblVerboseSub != null && _verboseCell != null)
-                {
-                    int textMaxW = Math.Max(Dpi(80), colW - switchReserve);
-                    _lblVerboseTitle.MaximumSize = new Size(textMaxW, 0);
-                    _lblVerboseSub.MaximumSize = new Size(textMaxW, 0);
-                    _verboseCell.Height = Math.Max(Dpi(42), _verboseText.PreferredSize.Height + Dpi(4));
-                }
-                if (_lblQuotaTitle != null && _lblQuotaSub != null && _quotaCell != null)
-                {
-                    int textMaxW = Math.Max(Dpi(80), colW - switchReserve);
-                    _lblQuotaTitle.MaximumSize = new Size(textMaxW, 0);
-                    _lblQuotaSub.MaximumSize = new Size(textMaxW, 0);
-                    _quotaCell.Height = Math.Max(Dpi(42), _quotaText.PreferredSize.Height + Dpi(4));
-                }
+                if (_verboseCell != null) _verboseCell.Height = Dpi(28);
+                if (_quotaCell != null) _quotaCell.Height = Dpi(28);
+                _defaultsGrid.PerformLayout();
             }
 
+            _zoneProfile.PerformLayout();
+            _zoneGlobalRc.PerformLayout();
+            _zoneIdeDefaults.PerformLayout();
             _inspectorContent.Width = availW;
             return _inspectorContent.Padding.Vertical
                  + _zoneProfile.PreferredSize.Height
@@ -2042,64 +2070,16 @@ namespace AgVerse
 
         private void LoadWindowIcon()
         {
-            try
-            {
-                var asm = typeof(MainForm).Assembly;
-                var resName = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("icon.ico", StringComparison.OrdinalIgnoreCase));
-                if (resName != null)
-                {
-                    using var stream = asm.GetManifestResourceStream(resName);
-                    if (stream != null)
-                    {
-                        Icon = new Icon(stream);
-                        return;
-                    }
-                }
-            }
-            catch { }
-
-            string[] candidates =
-            {
-                Path.Combine(AntigravityCore.BaseDir, "icon.ico"),
-                Path.Combine(AntigravityCore.BaseDir, "..", "..", "icon.ico")
-            };
-            foreach (string path in candidates)
-            {
-                if (File.Exists(path))
-                {
-                    try { Icon = new Icon(path); return; } catch { }
-                }
-            }
+            var ico = GlassTheme.LoadAppIcon();
+            if (ico != null) Icon = ico;
         }
 
-        private static void DrawBrandGlyph(Graphics g, Rectangle bounds)
+        private static string FormatShortProfilesPath(string fullPath)
         {
-            var prev = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            float w = bounds.Width;
-            float h = bounds.Height;
-            var outer = new[]
-            {
-                new PointF(w * 0.50f, h * 0.10f),
-                new PointF(w * 0.89f, h * 0.81f),
-                new PointF(w * 0.69f, h * 0.81f),
-                new PointF(w * 0.50f, h * 0.46f),
-                new PointF(w * 0.31f, h * 0.81f),
-                new PointF(w * 0.11f, h * 0.81f)
-            };
-            using (var b1 = new SolidBrush(GlassTheme.TextHi))
-                g.FillPolygon(b1, outer);
-
-            var inner = new[]
-            {
-                new PointF(w * 0.36f, h * 0.68f),
-                new PointF(w * 0.64f, h * 0.68f),
-                new PointF(w * 0.70f, h * 0.81f),
-                new PointF(w * 0.30f, h * 0.81f)
-            };
-            using (var b2 = new SolidBrush(GlassTheme.LinkBlue))
-                g.FillPolygon(b2, inner);
-            g.SmoothingMode = prev;
+            if (string.IsNullOrWhiteSpace(fullPath)) return "";
+            string trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string leaf = Path.GetFileName(trimmed);
+            return string.IsNullOrEmpty(leaf) ? trimmed : $".../{leaf}";
         }
 
         private void DrawGitHubIcon(Graphics g, Rectangle bounds, Color fg)
@@ -2274,50 +2254,35 @@ namespace AgVerse
 
             bool reorderAllowed = _sortMode == "priority" && !hasFilter;
             _playlist.SetItems(items, _selectedProfileName, _sortMode == "priority", reorderAllowed);
-
-            _btnSortMode.Text = _sortMode == "alpha" ? Localization.T("sort_alpha") : Localization.T("sort_priority");
-            if (_sortMode == "alpha")
-            {
-                _lblPriorityHint.Text = "";
-                _lblPriorityHint.Visible = false;
-            }
-            else if (hasFilter)
-            {
-                _lblPriorityHint.Text = Localization.T("tip_reorder_filtered");
-                _lblPriorityHint.Visible = true;
-            }
-            else
-            {
-                _lblPriorityHint.Text = Localization.T("lbl_priority_hint");
-                _lblPriorityHint.Visible = true;
-            }
         }
 
         private static (string Text, Color Color) FormatPlaylistStatus(RcStatusSnapshot snap)
         {
             return snap.State switch
             {
-                RcRuntimeState.Connected or RcRuntimeState.RunningAttached => ("Live", GlassTheme.Live),
-                RcRuntimeState.RunningDesktopApp => (snap.EnabledInConfig ? "App RC" : "App", GlassTheme.Info),
+                RcRuntimeState.Connected or RcRuntimeState.RunningAttached => ("Running", GlassTheme.Live),
+                RcRuntimeState.RunningDesktopApp => (snap.EnabledInConfig ? "App RC" : "Desktop App", GlassTheme.Info),
                 RcRuntimeState.Starting => ("Starting", GlassTheme.Info),
                 RcRuntimeState.Reconnecting => ("Retrying", GlassTheme.Warn),
-                RcRuntimeState.AuthError => ("Auth err", GlassTheme.Error),
-                RcRuntimeState.Error => ("RC Err", GlassTheme.Error),
-                _ => snap.EnabledInConfig ? ("RC Off", GlassTheme.TextLo) : ("", GlassTheme.TextLo)
+                RcRuntimeState.AuthError => ("Auth error", GlassTheme.Error),
+                RcRuntimeState.Error => ("RC error", GlassTheme.Error),
+                _ => snap.EnabledInConfig ? ("RC off (enabled)", GlassTheme.TextLo) : ("", Color.Transparent)
             };
         }
 
-        private static (bool Visible, string Text, Color Color) FormatHeroStatus(RcStatusSnapshot snap)
+        private static (bool Visible, string Text, string Tooltip, Color Color) FormatHeroStatus(RcStatusSnapshot snap)
         {
             return snap.State switch
             {
-                RcRuntimeState.Connected or RcRuntimeState.RunningAttached => (true, "RC Live", GlassTheme.Live),
-                RcRuntimeState.RunningDesktopApp => (true, snap.EnabledInConfig ? "App RC" : "App", GlassTheme.Info),
-                RcRuntimeState.Starting => (true, "Starting", GlassTheme.Info),
-                RcRuntimeState.Reconnecting => (true, "Retrying", GlassTheme.Warn),
-                RcRuntimeState.AuthError => (true, "Auth Err", GlassTheme.Error),
-                RcRuntimeState.Error => (true, "RC Err", GlassTheme.Error),
-                _ => snap.EnabledInConfig ? (true, "RC Off (enabled)", GlassTheme.TextLo) : (false, "", GlassTheme.TextLo)
+                RcRuntimeState.Connected or RcRuntimeState.RunningAttached => (true, "RC live", "Headless Remote Control host connected", GlassTheme.Live),
+                RcRuntimeState.RunningDesktopApp => (true, snap.EnabledInConfig ? "App RC" : "App", "Running inside Desktop App window", GlassTheme.Info),
+                RcRuntimeState.Starting => (true, "Starting", "Remote Control host starting up", GlassTheme.Info),
+                RcRuntimeState.Reconnecting => (true, "Retrying", "Connection dropped; retrying automatically", GlassTheme.Warn),
+                RcRuntimeState.AuthError => (true, "Auth error", "Authentication error — refresh token to reconnect", GlassTheme.Error),
+                RcRuntimeState.Error => (true, "RC error", "Remote Control host reported an error", GlassTheme.Error),
+                _ => snap.EnabledInConfig
+                    ? (true, Localization.T("lbl_rc_off"), "Enabled in profile config (currently stopped)", GlassTheme.TextLo)
+                    : (true, Localization.T("lbl_rc_off"), "Disabled in profile config", GlassTheme.TextLo)
             };
         }
 
@@ -2409,27 +2374,30 @@ namespace AgVerse
                 _lblHeroName.Visible = true;
                 _btnRenameStart.Visible = false;
                 _btnRenameStart.Enabled = false;
-                _heroStatusReadout.Visible = false;
 
                 _lblMetaEmail.Text = Localization.T("lbl_select_profile_hint");
-                _lblMetaSep1.Visible = false;
+                _tokenDotColor = Color.Transparent;
+                _tokenDot.Invalidate();
                 _lblMetaToken.Text = "";
                 _lblMetaToken.Visible = false;
                 _lnkTokenRecover.Visible = false;
-                _lblMetaHostSep.Visible = false;
+                _lblMetaRcStatus.Text = "";
+                _lblMetaRcStatus.Visible = false;
                 _lblMetaHost.Text = "";
                 _lblMetaHost.Visible = false;
                 _btnCopyHost.Visible = false;
 
                 _btnSetDefault.Enabled = false;
                 _btnSetDefault.Visible = true;
+                _btnSetDefault.Variant = ButtonVariant.Ghost;
                 _btnSetDefault.Text = CleanSetDefaultText(Localization.T("btn_set_default"));
                 _btnSetDefault.IconPainter = (g, r, _) => GlassIcons.Star(g, r, GlassTheme.Warn, filled: false);
 
                 _btnLaunch.Enabled = false;
                 _btnRcToggle.Enabled = false;
                 _btnManageProjects.Enabled = false;
-                _btnManageProjects.BadgeText = "—";
+                _btnManageProjects.Text = $"{Localization.T("btn_projects_short")} · —";
+                _btnMoreActions.Enabled = false;
                 _btnRefreshToken.Enabled = false;
                 _btnShortcut.Enabled = false;
                 _btnDelete.Enabled = false;
@@ -2452,38 +2420,39 @@ namespace AgVerse
             }
 
             var snap = RemoteControlService.GetSnapshot(name, forceDesktopRefresh: false, allowProcessScan: false);
-            var (showHeroPill, heroText, heroColor) = FormatHeroStatus(snap);
-            _heroStatusReadout.Visible = showHeroPill && !_isRenamingProfile;
-            if (showHeroPill)
-            {
-                _heroStatusReadout.SetStatus(heroText, heroColor);
-            }
+            var (showHeroRc, heroRcText, heroRcTip, heroRcColor) = FormatHeroStatus(snap);
+            _lblMetaRcStatus.Visible = showHeroRc;
+            _lblMetaRcStatus.Text = heroRcText;
+            _lblMetaRcStatus.ForeColor = heroRcColor;
+            _toolTip.SetToolTip(_lblMetaRcStatus, heroRcTip);
 
             bool isDefault = VaultBridge.IsProfileActiveInIde(name, profilePath);
-            _btnSetDefault.Enabled = true; // Always clickable when a profile is selected (shows explanatory MessageBox if !hasToken)
+            _btnSetDefault.Enabled = true;
+            _btnSetDefault.Variant = isDefault ? ButtonVariant.Ghost : ButtonVariant.Secondary;
             _btnSetDefault.Text = CleanSetDefaultText(isDefault ? Localization.T("btn_default_active") : Localization.T("btn_set_default"));
-            _btnSetDefault.IconPainter = (g, r, _) => GlassIcons.Star(g, r, GlassTheme.Warn, filled: isDefault);
+            _btnSetDefault.IconPainter = (g, r, _) => GlassIcons.Star(g, r, isDefault ? GlassTheme.Warn : GlassTheme.TextMid, filled: false);
 
             var (email, hasToken, isExpired, expiryText) = TokenService.GetTokenSummary(profilePath);
             _lblMetaEmail.Text = hasToken ? email : Localization.T("lbl_no_account");
-            _lblMetaSep1.Visible = true;
             _lblMetaToken.Visible = true;
-            _lblMetaToken.Text = expiryText;
-            _lblMetaToken.ForeColor = isExpired ? GlassTheme.Error : GlassTheme.TextMid;
+            _lblMetaToken.Text = expiryText.Replace(" (", " · ").TrimEnd(')');
+            _tokenDotColor = !hasToken || isExpired ? GlassTheme.Error : GlassTheme.Live;
+            _tokenDot.Invalidate();
+            _lblMetaToken.ForeColor = !hasToken || isExpired ? GlassTheme.Error : GlassTheme.Live;
             _lnkTokenRecover.Visible = !hasToken || isExpired;
 
-            bool hostActive = !string.IsNullOrWhiteSpace(snap.Hostname) && (snap.EnabledInConfig || snap.IsLiveAnywhere);
-            _lblMetaHostSep.Visible = true;
-            _lblMetaHost.Visible = true;
-            _lblMetaHost.Text = hostActive ? snap.Hostname : Localization.T("lbl_rc_disabled");
-            _lblMetaHost.ForeColor = hostActive ? GlassTheme.TextHi : GlassTheme.TextLo;
-            _btnCopyHost.Visible = hostActive;
-            _btnCopyHost.Enabled = hostActive;
+            bool hasHost = !string.IsNullOrWhiteSpace(snap.Hostname);
+            _lblMetaHost.Visible = hasHost;
+            _lblMetaHost.Text = hasHost ? snap.Hostname : "";
+            _lblMetaHost.ForeColor = (snap.EnabledInConfig || snap.IsLiveAnywhere) ? GlassTheme.TextMid : GlassTheme.TextLo;
+            _btnCopyHost.Visible = hasHost;
+            _btnCopyHost.Enabled = hasHost;
             _btnCopyHost.Tag = snap.Hostname;
 
             _btnLaunch.Enabled = true;
             _btnManageProjects.Enabled = true;
-            _btnManageProjects.BadgeText = projCount.ToString();
+            _btnManageProjects.Text = $"{Localization.T("btn_projects_short")} · {projCount}";
+            _btnMoreActions.Enabled = true;
             _btnRefreshToken.Enabled = true;
             _btnShortcut.Enabled = true;
             _btnDelete.Enabled = true;
@@ -2541,12 +2510,12 @@ namespace AgVerse
             }
 
             int totalLive = RemoteControlService.TotalLiveCount(names);
-            _lblHeaderSummary.Text = $"·  {totalLive} live · {headlessCount} headless ({totalRam:0} MB)";
-            _lblRcMetrics.Text = $"{headlessCount} headless · {totalRam:0} MB  |  {liveCount} live · {appCount} app RC · {retryingCount} retrying · {startingCount} starting · {errCount} auth err";
+            _lblMetricLiveVal.Text = totalLive.ToString();
+            _lblMetricHeadlessVal.Text = headlessCount.ToString();
+            _lblMetricMemVal.Text = $"{totalRam:0} MB";
+            _lblRcBreakdown.Text = $"App RC {appCount} · Retrying {retryingCount} · Starting {startingCount} · Auth errors {errCount}";
 
-            _btnRemoteControl.Text = totalLive > 0
-                ? Localization.T("btn_rc_manager_count", totalLive)
-                : Localization.T("btn_rc_manager");
+            _btnRemoteControl.Text = Localization.T("btn_rc_manager");
 
             string? sel = GetSelectedProfileName();
             if (string.IsNullOrEmpty(sel))
@@ -2554,7 +2523,7 @@ namespace AgVerse
                 _btnRcToggle.Enabled = false;
                 _btnRcToggle.Text = Localization.T("btn_rc_start");
                 _btnRcToggle.Variant = ButtonVariant.Secondary;
-                _btnRcToggle.IconPainter = GlassIcons.Play;
+                _btnRcToggle.IconPainter = null;
                 return;
             }
 
@@ -2578,7 +2547,7 @@ namespace AgVerse
                 _btnRcToggle.Enabled = true;
                 _btnRcToggle.Text = Localization.T("btn_rc_start");
                 _btnRcToggle.Variant = ButtonVariant.Secondary;
-                _btnRcToggle.IconPainter = GlassIcons.Play;
+                _btnRcToggle.IconPainter = null;
             }
 
             LayoutInspectorContent();
@@ -2734,7 +2703,6 @@ namespace AgVerse
             _lblHeroName.Visible = false;
             _btnRenameStart.Visible = false;
             _btnSetDefault.Visible = false;
-            _heroStatusReadout.Visible = false;
             _pnlRenameBox.Visible = true;
             LayoutInspectorContent();
             _txtRename.Focus();
@@ -2810,7 +2778,7 @@ namespace AgVerse
             }
         }
 
-        private void OnChangeProfilesFolder(object? sender, LinkLabelLinkClickedEventArgs e)
+        private void OnChangeProfilesFolder()
         {
             _isModalOpen = true;
             try
@@ -2825,7 +2793,7 @@ namespace AgVerse
                 if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dlg.SelectedPath))
                 {
                     AntigravityCore.SetProfilesDir(dlg.SelectedPath);
-                    _lblProfilesPath.Text = dlg.SelectedPath;
+                    _lblProfilesPath.Text = FormatShortProfilesPath(dlg.SelectedPath);
                     _toolTip.SetToolTip(_lblProfilesPath, dlg.SelectedPath);
                     AntigravityCore.SyncAllProfiles();
                     LoadProfiles();
@@ -2853,50 +2821,48 @@ namespace AgVerse
         private void UpdateLocalizedTexts()
         {
             Text = Localization.T("title");
-            _lblBrandSub.Text = Localization.T("app_subtitle");
             _btnSyncRefresh.Text = Localization.T("btn_sync_refresh");
-            _btnSyncRefresh.Width = MeasureGlassButtonWidth(_btnSyncRefresh, Dpi(110));
+            _btnSyncRefresh.Width = MeasureGlassButtonWidth(_btnSyncRefresh, Dpi(106));
 
             _lblSidebarTitle.Text = Localization.T("frame_perfis");
-            _btnRefreshRc.Text = Localization.T("btn_refresh_rc");
-            _btnRefreshRc.Width = MeasureGlassButtonWidth(_btnRefreshRc, Dpi(96));
             _toolTip.SetToolTip(_btnRefreshRc, Localization.T("tip_refresh_rc"));
+            _toolTip.SetToolTip(_btnNewProfile, Localization.T("dlg_new_profile_title"));
             _txtFilter.PlaceholderText = Localization.T("ph_filter_profiles");
-            _btnSortMode.Text = _sortMode == "alpha" ? Localization.T("sort_alpha") : Localization.T("sort_priority");
-            _btnSortMode.Width = MeasureGlassButtonWidth(_btnSortMode, Dpi(64));
-            _lblPriorityHint.Text = string.IsNullOrWhiteSpace(_filterText)
-                ? Localization.T("lbl_priority_hint")
-                : Localization.T("tip_reorder_filtered");
-            _lnkChangeDir.Text = Localization.T("lnk_change_dir");
+            _toolTip.SetToolTip(_btnChangeDir, Localization.T("tip_change_dir"));
 
             _btnLaunch.Text = Localization.T("btn_launch_short");
-            _btnManageProjects.Text = Localization.T("btn_proj");
             _btnRefreshToken.Text = Localization.T("btn_refresh_token");
             _btnShortcut.Text = Localization.T("btn_shortcut_short");
-            _btnDelete.Text = Localization.T("btn_del");
             _btnRenameSave.Text = Localization.T("btn_save");
             _btnRenameCancel.Text = Localization.T("btn_cancelar");
             _lnkTokenRecover.Text = Localization.T("btn_refresh_token");
             _toolTip.SetToolTip(_btnCopyHost, Localization.T("tip_copy_host"));
+            _toolTip.SetToolTip(_btnDelete, Localization.T("tip_delete_profile"));
+            _toolTip.SetToolTip(_btnMoreActions, Localization.T("tip_more_actions"));
 
             _lblSecRcTokens.Text = Localization.T("sec_rc_tokens");
             _lblGlobalScope.Text = Localization.T("lbl_global_scope");
+            _lblMetricLiveCap.Text = Localization.T("lbl_metric_live");
+            _lblMetricHeadlessCap.Text = Localization.T("lbl_metric_headless");
+            _lblMetricMemCap.Text = Localization.T("lbl_metric_memory");
             _lblKeepAwake.Text = Localization.T("lbl_keep_awake");
-            _lblKeepAwakeSub.Text = Localization.T("lbl_keep_awake_sub");
+            _toolTip.SetToolTip(_lblKeepAwake, Localization.T("lbl_keep_awake_sub"));
+            _toolTip.SetToolTip(_swKeepAwake, Localization.T("lbl_keep_awake_sub"));
             _lblTokenVault.Text = Localization.T("lbl_token_vault");
-            _lblTokenVaultSub.Text = Localization.T("lbl_token_vault_sub");
-            _btnExportToken.Text = Localization.T("btn_export_token") + " ▾";
+            _toolTip.SetToolTip(_lblTokenVault, Localization.T("lbl_token_vault_sub"));
+            _btnExportToken.Text = Localization.T("btn_export_token");
             _btnImportToken.Text = Localization.T("btn_import_token");
 
             _lblSecIdeDefaults.Text = Localization.T("sec_ide_defaults");
             _lblIdeDefaultsScope.Text = Localization.T("lbl_ide_defaults_scope");
             _lblVerboseTitle.Text = Localization.T("lbl_verbose_title");
-            _lblVerboseSub.Text = Localization.T("lbl_verbose_sub");
+            _toolTip.SetToolTip(_lblVerboseTitle, Localization.T("lbl_verbose_sub"));
+            _toolTip.SetToolTip(_swVerbose, Localization.T("lbl_verbose_sub"));
             _lblQuotaTitle.Text = Localization.T("lbl_quota_ind_title");
-            _lblQuotaSub.Text = Localization.T("lbl_quota_ind_sub");
+            _toolTip.SetToolTip(_lblQuotaTitle, Localization.T("lbl_quota_ind_sub"));
+            _toolTip.SetToolTip(_swContextIndicator, Localization.T("lbl_quota_ind_sub"));
             _lblConvWidth.Text = Localization.T("lbl_conv_width");
             _lblDefaultPerms.Text = Localization.T("lbl_default_perms");
-            _lblTurboWarn.Text = "● " + Localization.T("lbl_turbo_warn");
             _lblPermResetNote.Text = Localization.T("lbl_perm_reset_note");
 
             // Preserve selected indices without firing config writes
@@ -2933,7 +2899,7 @@ namespace AgVerse
         private void OnPermissionPresetChanged(object? sender, EventArgs e)
         {
             if (_isUpdatingPresetCombo) return;
-            _lblTurboWarn.Visible = _cbPermissionPreset.SelectedIndex == 0;
+            _lblPermResetNote.ForeColor = _cbPermissionPreset.SelectedIndex == 0 ? GlassTheme.Warn : GlassTheme.TextLo;
             string preset = _cbPermissionPreset.SelectedIndex switch
             {
                 1 => AntigravityCore.PresetAuto,
@@ -3794,18 +3760,16 @@ namespace AgVerse
             private bool _isPriorityMode = true;
             private bool _reorderAllowed = true;
             private int _hoveredIndex = -1;
-            private int _hoveredArrow = 0; // -1 = up, 1 = down, 0 = none
             private int _dragIndex = -1;
             private int _dropIndex = -1;
             private Point _mouseDownPoint;
             private bool _mouseDownPendingDrag = false;
-            private bool _lastBlockedHover = false;
 
             public event EventHandler<string?>? ProfileSelected;
             public event EventHandler<string>? ProfileActivated;
             public event EventHandler<ProfileMovedEventArgs>? ProfileMoved;
             public event EventHandler<ProfileReorderedEventArgs>? ProfileReordered;
-            public event EventHandler<bool>? BlockedReorderHover;
+            public event EventHandler<string?>? RowTooltipChanged;
 
             public ProfilePlaylistControl()
             {
@@ -3823,7 +3787,7 @@ namespace AgVerse
                 AccessibleRole = AccessibleRole.List;
             }
 
-            private int RowHeight => GlassTheme.Dpi(this, 38);
+            private int RowHeight => GlassTheme.Dpi(this, 34);
             private int RowGap => GlassTheme.Dpi(this, 2);
             private int StepHeight => RowHeight + RowGap;
 
@@ -3872,23 +3836,6 @@ namespace AgVerse
 
             private Rectangle GetRowRect(int index) =>
                 new Rectangle(GlassTheme.Dpi(this, 2), index * StepHeight, Math.Max(40, Width - GlassTheme.Dpi(this, 4)), RowHeight);
-
-            private (Rectangle UpRect, Rectangle DownRect) GetArrowRects(Rectangle rowRect)
-            {
-                int statusW = GlassTheme.Dpi(this, 64);
-                int countW = GlassTheme.Dpi(this, 22);
-                int padRight = GlassTheme.Dpi(this, 8);
-                int gap = GlassTheme.Dpi(this, 5);
-                int arrowsW = GlassTheme.Dpi(this, 34);
-                int arrowsRight = rowRect.Right - padRight - statusW - gap - countW - gap;
-                int arrowsLeft = arrowsRight - arrowsW;
-                int btnSize = GlassTheme.Dpi(this, 16);
-                int y = rowRect.Top + (rowRect.Height - btnSize) / 2;
-                return (
-                    new Rectangle(arrowsLeft, y, btnSize, btnSize),
-                    new Rectangle(arrowsLeft + btnSize + GlassTheme.Dpi(this, 2), y, btnSize, btnSize)
-                );
-            }
 
             protected override bool IsInputKey(Keys keyData)
             {
@@ -3989,33 +3936,24 @@ namespace AgVerse
                 }
 
                 int rowIdx = HitTestRow(e.Location);
-                int arrowHit = 0;
-                bool blockedHover = false;
-
-                if (rowIdx >= 0 && _isPriorityMode)
+                string? tip = null;
+                if (rowIdx >= 0 && rowIdx < _items.Count)
                 {
-                    var rowRect = GetRowRect(rowIdx);
-                    var (upRect, downRect) = GetArrowRects(rowRect);
-                    if (upRect.Contains(e.Location)) arrowHit = -1;
-                    else if (downRect.Contains(e.Location)) arrowHit = 1;
-
-                    if (!_reorderAllowed && (arrowHit != 0 || e.X < rowRect.Left + GlassTheme.Dpi(this, 24)))
-                    {
-                        blockedHover = true;
-                    }
+                    var item = _items[rowIdx];
+                    string rcLabel = string.IsNullOrEmpty(item.ShortStatus) ? "RC disabled" : item.ShortStatus;
+                    string orderHint = _isPriorityMode
+                        ? (_reorderAllowed ? Localization.T("lbl_priority_hint") : Localization.T("tip_reorder_filtered"))
+                        : "";
+                    tip = string.IsNullOrEmpty(orderHint)
+                        ? $"{item.Name} · {rcLabel}"
+                        : $"{item.Name} · {rcLabel} · {orderHint}";
                 }
+                RowTooltipChanged?.Invoke(this, tip);
 
-                if (blockedHover != _lastBlockedHover)
-                {
-                    _lastBlockedHover = blockedHover;
-                    BlockedReorderHover?.Invoke(this, blockedHover);
-                }
-
-                if (rowIdx != _hoveredIndex || arrowHit != _hoveredArrow)
+                if (rowIdx != _hoveredIndex)
                 {
                     _hoveredIndex = rowIdx;
-                    _hoveredArrow = arrowHit;
-                    Cursor = (rowIdx >= 0 && (_hoveredArrow != 0 || _reorderAllowed)) ? Cursors.Hand : (rowIdx >= 0 ? Cursors.Hand : Cursors.Default);
+                    Cursor = rowIdx >= 0 ? Cursors.Hand : Cursors.Default;
                     Invalidate();
                 }
             }
@@ -4023,17 +3961,12 @@ namespace AgVerse
             protected override void OnMouseLeave(EventArgs e)
             {
                 base.OnMouseLeave(e);
-                if (_hoveredIndex != -1 || _hoveredArrow != 0)
+                if (_hoveredIndex != -1)
                 {
                     _hoveredIndex = -1;
-                    _hoveredArrow = 0;
                     Invalidate();
                 }
-                if (_lastBlockedHover)
-                {
-                    _lastBlockedHover = false;
-                    BlockedReorderHover?.Invoke(this, false);
-                }
+                RowTooltipChanged?.Invoke(this, null);
             }
 
             protected override void OnMouseDown(MouseEventArgs e)
@@ -4052,22 +3985,6 @@ namespace AgVerse
 
                 if (e.Button == MouseButtons.Left)
                 {
-                    if (_isPriorityMode && _reorderAllowed)
-                    {
-                        var rowRect = GetRowRect(idx);
-                        var (upRect, downRect) = GetArrowRects(rowRect);
-                        if (upRect.Contains(e.Location))
-                        {
-                            ProfileMoved?.Invoke(this, new ProfileMovedEventArgs(_items[idx].Name, -1));
-                            return;
-                        }
-                        if (downRect.Contains(e.Location))
-                        {
-                            ProfileMoved?.Invoke(this, new ProfileMovedEventArgs(_items[idx].Name, 1));
-                            return;
-                        }
-                    }
-
                     SelectIndex(idx);
                     if (_isPriorityMode && _reorderAllowed)
                     {
@@ -4105,10 +4022,6 @@ namespace AgVerse
                 if (e.Button != MouseButtons.Left) return;
                 int idx = HitTestRow(e.Location);
                 if (idx < 0) return;
-                var rowRect = GetRowRect(idx);
-                var (upRect, downRect) = GetArrowRects(rowRect);
-                if (_isPriorityMode && _reorderAllowed && (upRect.Contains(e.Location) || downRect.Contains(e.Location)))
-                    return;
 
                 SelectIndex(idx);
                 ProfileActivated?.Invoke(this, _items[idx].Name);
@@ -4136,20 +4049,20 @@ namespace AgVerse
                     return;
                 }
 
-                var nameRegFont = GlassTheme.GetCachedUiFont(9.25f, FontWeight.Regular);
-                var nameBoldFont = GlassTheme.GetCachedUiFont(9.25f, FontWeight.SemiBold);
-                var monoSmallFont = GlassTheme.GetCachedMonoFont(8.0f, FontWeight.Regular);
-                var statusFont = GlassTheme.GetCachedUiFont(8.0f, FontWeight.Medium);
+                var nameRegFont = GlassTheme.GetCachedUiFont(9.5f, FontWeight.Regular);
+                var nameBoldFont = GlassTheme.GetCachedUiFont(9.5f, FontWeight.SemiBold);
+                var monoSmallFont = GlassTheme.GetCachedMonoFont(8.25f, FontWeight.Regular);
 
-                int radius = GlassTheme.Dpi(this, 7);
+                int radius = GlassTheme.Dpi(this, 6);
                 int padLeft = GlassTheme.Dpi(this, 8);
                 int padRight = GlassTheme.Dpi(this, 8);
                 int gripSize = GlassTheme.Dpi(this, 12);
-                int rankW = GlassTheme.Dpi(this, 14);
+                int rankW = GlassTheme.Dpi(this, 12);
                 int starSize = GlassTheme.Dpi(this, 11);
-                int statusW = GlassTheme.Dpi(this, 64);
-                int countW = GlassTheme.Dpi(this, 22);
-                int gap = GlassTheme.Dpi(this, 5);
+                int dotSlotW = GlassTheme.Dpi(this, 12);
+                int dotSize = GlassTheme.Dpi(this, 6);
+                int countW = GlassTheme.Dpi(this, 24);
+                int gap = GlassTheme.Dpi(this, 4);
 
                 for (int i = 0; i < _items.Count; i++)
                 {
@@ -4166,9 +4079,12 @@ namespace AgVerse
                         if (isSelected)
                         {
                             using var b = new SolidBrush(GlassTheme.SelectedRow);
-                            using var p = new Pen(Focused ? GlassTheme.FocusRing : GlassTheme.SelectedRowBorder, 1f);
                             g.FillPath(b, path);
-                            g.DrawPath(p, path);
+                            if (Focused)
+                            {
+                                using var p = new Pen(GlassTheme.FocusRing, 1f);
+                                g.DrawPath(p, path);
+                            }
                         }
                         else if (isHovered)
                         {
@@ -4183,24 +4099,18 @@ namespace AgVerse
                         }
                     }
 
-                    // Right cluster (fixed widths so project count & status NEVER shift horizontally)
+                    // Right cluster: fixed-width project count + consistent semantic status dot slot (NO repeated "RC Off" text)
                     int rightCursor = rowRect.Right - padRight;
 
-                    var statusRect = new Rectangle(rightCursor - statusW, rowRect.Top, statusW, rowRect.Height);
-                    if (!string.IsNullOrEmpty(item.ShortStatus))
+                    var dotSlotRect = new Rectangle(rightCursor - dotSlotW, rowRect.Top, dotSlotW, rowRect.Height);
+                    if (!string.IsNullOrEmpty(item.ShortStatus) && item.StatusColor != Color.Transparent)
                     {
-                        GlassTheme.DrawStatusDotAndText(
-                            g,
-                            statusRect,
-                            item.StatusColor,
-                            item.ShortStatus,
-                            statusFont,
-                            item.StatusColor,
-                            GlassTheme.Dpi(this, 6),
-                            GlassTheme.Dpi(this, 5),
-                            rightAlign: false);
+                        int dx = dotSlotRect.X + (dotSlotRect.Width - dotSize) / 2;
+                        int dy = dotSlotRect.Y + (dotSlotRect.Height - dotSize) / 2;
+                        using var dotBrush = new SolidBrush(item.StatusColor);
+                        g.FillEllipse(dotBrush, dx, dy, dotSize, dotSize);
                     }
-                    rightCursor -= statusW + gap;
+                    rightCursor -= dotSlotW + gap;
 
                     var countRect = new Rectangle(rightCursor - countW, rowRect.Top, countW, rowRect.Height);
                     TextRenderer.DrawText(
@@ -4212,40 +4122,15 @@ namespace AgVerse
                         TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
                     rightCursor -= countW + gap;
 
-                    // Fixed 34px slot for hover/focus up/down arrows (Priority mode only)
-                    var (upRect, downRect) = GetArrowRects(rowRect);
-                    bool showArrows = _isPriorityMode && _reorderAllowed && (isHovered || (Focused && isSelected));
-                    if (showArrows)
-                    {
-                        if (isHovered && _hoveredArrow == -1)
-                        {
-                            using var hb = new SolidBrush(GlassTheme.ControlHover);
-                            using var hp = GlassTheme.CreateRoundedRectPath(upRect, GlassTheme.Dpi(this, 4));
-                            g.FillPath(hb, hp);
-                        }
-                        if (isHovered && _hoveredArrow == 1)
-                        {
-                            using var hb = new SolidBrush(GlassTheme.ControlHover);
-                            using var hp = GlassTheme.CreateRoundedRectPath(downRect, GlassTheme.Dpi(this, 4));
-                            g.FillPath(hb, hp);
-                        }
+                    int leftLimit = rightCursor;
 
-                        Color upColor = (i == 0) ? GlassTheme.DisabledFg : ((isHovered && _hoveredArrow == -1) ? GlassTheme.TextHi : GlassTheme.TextMid);
-                        Color dnColor = (i == _items.Count - 1) ? GlassTheme.DisabledFg : ((isHovered && _hoveredArrow == 1) ? GlassTheme.TextHi : GlassTheme.TextMid);
-                        int padA = GlassTheme.Dpi(this, 2);
-                        GlassIcons.ChevronUp(g, Rectangle.Inflate(upRect, -padA, -padA), upColor);
-                        GlassIcons.ChevronDown(g, Rectangle.Inflate(downRect, -padA, -padA), dnColor);
-                    }
-
-                    int leftLimit = _isPriorityMode ? (upRect.Left - gap) : rightCursor;
-
-                    // Left cluster: grip, rank, name, default star
+                    // Left cluster: subtle drag grip, tabular rank, name, default outlined star
                     int x = rowRect.Left + padLeft;
                     if (_isPriorityMode)
                     {
                         Color gripColor = !_reorderAllowed
-                            ? Color.FromArgb(45, GlassTheme.TextHi)
-                            : (isHovered ? Color.FromArgb(180, GlassTheme.TextHi) : Color.FromArgb(80, GlassTheme.TextHi));
+                            ? Color.FromArgb(40, GlassTheme.TextLo)
+                            : (isHovered ? GlassTheme.TextMid : Color.FromArgb(110, GlassTheme.TextLo));
                         GlassIcons.DragGrip(g, new Rectangle(x, rowRect.Top + (rowRect.Height - gripSize) / 2, gripSize, gripSize), gripColor);
                         x += gripSize + GlassTheme.Dpi(this, 4);
 
@@ -4262,7 +4147,7 @@ namespace AgVerse
                     }
 
                     Font nameFont = item.IsDefault ? nameBoldFont : nameRegFont;
-                    Color nameColor = item.IsDefault ? GlassTheme.DefaultGreen : GlassTheme.TextHi;
+                    Color nameColor = GlassTheme.TextHi;
                     int starReserve = item.IsDefault ? starSize + GlassTheme.Dpi(this, 5) : 0;
                     int availNameW = Math.Max(20, leftLimit - x - starReserve);
 
@@ -4286,7 +4171,7 @@ namespace AgVerse
                     {
                         int sx = Math.Min(leftLimit - starSize, x + Math.Min(availNameW, measuredName.Width) + GlassTheme.Dpi(this, 5));
                         int sy = rowRect.Top + (rowRect.Height - starSize) / 2;
-                        GlassIcons.Star(g, new Rectangle(sx, sy, starSize, starSize), GlassTheme.Warn, filled: true);
+                        GlassIcons.Star(g, new Rectangle(sx, sy, starSize, starSize), GlassTheme.Warn, filled: false);
                     }
                 }
             }

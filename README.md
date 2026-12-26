@@ -18,7 +18,10 @@
 AgVerse allows you to run multiple concurrent instances of Antigravity, each logged into an independent Google account, without session conflicts, credential overwrites, or forced logouts. It keeps your **projects and conversations shared** across profiles, lets you manage **multiple concurrent Remote Control connections** from a single PC, and bridges authentication and real-time quota telemetry across desktop monitoring tools—including **Rainmeter** and **TrafficMonitor**.
 
 <p align="center">
-  <img src="screenshot.png" width="760" alt="AgVerse Main Interface" />
+  <img src="screenshot.png" width="760" alt="AgVerse Main Interface (Dark Mode)" />
+</p>
+<p align="center">
+  <img src="screenshot-light.png" width="760" alt="AgVerse Main Interface (Light Mode)" />
 </p>
 
 ---
@@ -29,8 +32,8 @@ Official standalone installers and portable single-file binaries are available d
 
 | Architecture | Standalone Setup (~50 MB, Recommended) | Lightweight Setup (~2 MB) | Portable (Lightweight, ~450 KB) | Portable (Self-Contained, ~50 MB) |
 | :--- | :--- | :--- | :--- | :--- |
-| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.2-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.2-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.2-win-x64-portable.exe` | `AgVerse-v2.3.2-win-x64-portable-selfcontained.exe` |
-| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.2-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.2-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.2-win-x86-portable.exe` | `AgVerse-v2.3.2-win-x86-portable-selfcontained.exe` |
+| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.3-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.3-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.3-win-x64-portable.exe` | `AgVerse-v2.3.3-win-x64-portable-selfcontained.exe` |
+| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.3-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.3-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.3-win-x86-portable.exe` | `AgVerse-v2.3.3-win-x86-portable-selfcontained.exe` |
 
 > [!TIP]
 > - **Standalone Setup (~50 MB, Recommended)**: Installs the complete self-contained package. Runs on any Windows 10/11 system out-of-the-box without requiring .NET Runtime pre-installed.
@@ -47,8 +50,8 @@ Official standalone installers and portable single-file binaries are available d
 
 ## ⚡ Key Capabilities
 
-- **Modern Native UI with Dark & Light Modes**: Redesigned 2-pane workspace with responsive stacked mode, persistent Obsidian Dark and Porcelain Light themes (live header toggle), embedded **IBM Plex Sans** and **JetBrains Mono** fonts, custom rounded dropdowns, and crisp vector icons.
-- **Profile Priority Playlist & Quick Search**: Reorder profiles via drag-and-drop, hover arrows, or `Alt+Up`/`Alt+Down`, toggle between `Priority` and `A–Z` sorting, filter profiles live, rename inline, and refresh Remote Control state asynchronously without blocking the UI.
+- **Sleek Frameless Native UI (Dark & Light Modes)**: Custom frameless rounded windows with native Windows 11 DWM corners, matching theme borders, custom `─ □ ✕` window controls, live Sun/Moon theme toggle, **Segoe UI Variable** UI typography + **JetBrains Mono** identifiers/paths, custom rounded dropdowns, and crisp app icon title bars across all three windows.
+- **Resizable Profile Sidebar & Priority Reordering**: Drag the vertical splitter to resize the left profile list (width persists across restarts), reorder profiles via drag-and-drop or `Alt+Up`/`Alt+Down`, filter profiles live, rename inline, view aligned project counts with consistent status dots, and refresh Remote Control status asynchronously without blocking the UI.
 - **Simultaneous Multi-Account Instances**: Run as many concurrent Antigravity windows as needed, each bound to a separate Google account.
 - **Concurrent Multi-Profile Remote Control**: Connect multiple profiles to web and **Antigravity Mobile** at the same time from one PC—lightweight headless hosts, static `<prefix>-<profile>` device names, live status, and system tray persistence.
 - **Windows Credential Ring Bypass**: Automatically stores OAuth credentials safely in isolated profile homes via environment sandboxing, preventing global `wincred` overwriting.
@@ -70,7 +73,7 @@ Official standalone installers and portable single-file binaries are available d
 
 ## 🌐 Concurrent Remote Control
 
-Open **Remote Control…** from the main window to enable, name, start, and monitor multiple remote hosts from a single PC—reusing each profile's existing sign-in and shared conversations:
+Open **Manage RC** from the main window to enable, name, start, and monitor multiple remote hosts from a single PC—reusing each profile's existing sign-in and shared conversations:
 
 <p align="center">
   <img src="screenshot-remote-control.png" width="740" alt="AgVerse Remote Control Multi-Profile Manager" />

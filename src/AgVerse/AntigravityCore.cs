@@ -1261,6 +1261,32 @@ namespace AgVerse
             return fallback;
         }
 
+        private static int ReadConfigInt(string key, int fallback)
+        {
+            foreach (string file in GetConfigFiles())
+            {
+                try
+                {
+                    if (File.Exists(file))
+                    {
+                        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                        if (doc.RootElement.TryGetProperty(key, out var v) &&
+                            v.ValueKind == JsonValueKind.Number &&
+                            v.TryGetInt32(out int parsed))
+                            return parsed;
+                    }
+                }
+                catch { }
+            }
+            return fallback;
+        }
+
+        public static int GetSidebarWidth() =>
+            Math.Clamp(ReadConfigInt("sidebar_width", 316), 240, 520);
+
+        public static void SetSidebarWidth(int logicalWidth) =>
+            SaveConfigProperty("sidebar_width", JsonValue.Create(Math.Clamp(logicalWidth, 240, 520)));
+
         // --- Profile Playlist Priority Ordering & Sort Mode ---
         public static List<string> GetProfilePriorityOrder()
         {
