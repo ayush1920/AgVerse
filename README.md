@@ -32,8 +32,8 @@ Official standalone installers and portable single-file binaries are available d
 
 | Architecture | Standalone Setup (~50 MB, Recommended) | Lightweight Setup (~2 MB) | Portable (Lightweight, ~450 KB) | Portable (Self-Contained, ~50 MB) |
 | :--- | :--- | :--- | :--- | :--- |
-| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.4-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.4-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.4-win-x64-portable.exe` | `AgVerse-v2.3.4-win-x64-portable-selfcontained.exe` |
-| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.4-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.4-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.4-win-x86-portable.exe` | `AgVerse-v2.3.4-win-x86-portable-selfcontained.exe` |
+| **x64 (64-bit Windows)** | [AgVerse-Setup-v2.3.5-x64.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.5-x64-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.5-win-x64-portable.exe` | `AgVerse-v2.3.5-win-x64-portable-selfcontained.exe` |
+| **x86 (32-bit Windows)** | [AgVerse-Setup-v2.3.5-x86.exe](https://github.com/ayush1920/AgVerse/releases/latest) | [AgVerse-Setup-v2.3.5-x86-lightweight.exe](https://github.com/ayush1920/AgVerse/releases/latest) | `AgVerse-v2.3.5-win-x86-portable.exe` | `AgVerse-v2.3.5-win-x86-portable-selfcontained.exe` |
 
 > [!TIP]
 > - **Standalone Setup (~50 MB, Recommended)**: Installs the complete self-contained package. Runs on any Windows 10/11 system out-of-the-box without requiring .NET Runtime pre-installed.
@@ -58,6 +58,7 @@ Official standalone installers and portable single-file binaries are available d
 - **Default-Shared Projects & Conversations**: Workspaces and conversations created in one profile are automatically available across all profiles, with granular project exclusions and global archiving.
 - **Global Permission Preset (`Turbo` / `Auto` / `Request Review`)**: Configure one default permission policy synced across all profiles and Master `~/.gemini/config/config.json`, clearing per-project overrides so every folder inherits the same default.
 - **Global Sidebar Group By & Sort By Defaults**: Defaults all profiles (including newly created ones) and Master `app_storage.json` to **`Group by: Project`** and **`Sort by: Last Updated`**, with dropdowns to switch anytime (`Project` / `Repo` / `Status` and `Last Updated` / `Last User Prompt` / `Custom`).
+- **Run Profile with Admin Rights**: Toggle grouped directly below **`Keep PC awake`**; automatically restores your previous ON/OFF setting when AgVerse runs elevated, shows OFF & visually disabled when non-elevated (without erasing the saved preference), and explicitly de-elevates child profiles via Explorer's shell token when toggled OFF in an admin session.
 - **Bulk Project Operations**: Multi-select projects using checkboxes for instant batch sharing, exclusion, or archiving.
 - **Color-Coded Status Highlighting**:
   - 🟢 **Default Profile**: Displayed in **Bold Green** in the profile list and token status bar.

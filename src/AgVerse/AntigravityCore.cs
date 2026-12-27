@@ -1,8 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -1403,6 +1407,40 @@ namespace AgVerse
         public static bool GetRcKeepAwakeConfig() => ReadConfigBool("rc_keep_awake", true);
         public static void SetRcKeepAwakeConfig(bool enabled) => SaveConfigProperty("rc_keep_awake", JsonValue.Create(enabled));
 
+        public const string NotAdminErrorMessage = "Agverse is not running with admin rights.";
+        internal static Func<bool>? IsRunningAsAdminOverrideForTesting { get; set; }
+
+        public static bool IsRunningAsAdmin()
+        {
+            if (IsRunningAsAdminOverrideForTesting != null)
+                return IsRunningAsAdminOverrideForTesting();
+
+            try
+            {
+                using var identity = WindowsIdentity.GetCurrent();
+                var principal = new WindowsPrincipal(identity);
+                return principal.IsInRole(WindowsBuiltInRole.Administrator);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool GetRunProfileAsAdminConfig() => ReadConfigBool("run_profile_as_admin", false);
+
+        public static bool ShouldLaunchProfileAsAdmin() =>
+            IsRunningAsAdmin() && GetRunProfileAsAdminConfig();
+
+        public static void SetRunProfileAsAdminConfig(bool enabled)
+        {
+            if (enabled && !IsRunningAsAdmin())
+            {
+                throw new InvalidOperationException(NotAdminErrorMessage);
+            }
+            SaveConfigProperty("run_profile_as_admin", JsonValue.Create(enabled));
+        }
+
         private static string ReadConfigString(string key)
         {
             foreach (string file in GetConfigFiles())
@@ -2046,8 +2084,199 @@ namespace AgVerse
             catch { }
         }
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetShellWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool DuplicateTokenEx(IntPtr hExistingToken, uint dwDesiredAccess, IntPtr lpTokenAttributes, int ImpersonationLevel, int TokenType, out IntPtr phNewToken);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CreateProcessWithTokenW(IntPtr hToken, uint dwLogonFlags, string? lpApplicationName, string lpCommandLine, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetTokenInformation(IntPtr TokenHandle, int TokenInformationClass, out int TokenInformation, int TokenInformationLength, out int ReturnLength);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct STARTUPINFO
+        {
+            public int cb;
+            public string? lpReserved;
+            public string? lpDesktop;
+            public string? lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2;
+            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_INFORMATION
+        {
+            public IntPtr hProcess, hThread;
+            public int dwProcessId, dwThreadId;
+        }
+
+        private const uint PROCESS_QUERY_INFORMATION = 0x0400;
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        private const uint TOKEN_DUPLICATE = 0x0002;
+        private const uint TOKEN_QUERY = 0x0008;
+        private const uint MAXIMUM_ALLOWED = 0x02000000;
+        private const int SecurityImpersonation = 2;
+        private const int TokenPrimary = 1;
+        private const int TokenElevation = 20;
+        private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
+        private const uint CREATE_NO_WINDOW = 0x08000000;
+        private const int STARTF_USESHOWWINDOW = 0x00000001;
+        private const short SW_SHOWNORMAL = 1;
+        private const short SW_HIDE = 0;
+
+        private static bool IsProcessHandleElevated(IntPtr hProcess)
+        {
+            if (!OpenProcessToken(hProcess, TOKEN_QUERY, out IntPtr hTok)) return false;
+            try
+            {
+                return GetTokenInformation(hTok, TokenElevation, out int elevated, sizeof(int), out _) && elevated != 0;
+            }
+            finally
+            {
+                CloseHandle(hTok);
+            }
+        }
+
+        /// <summary>
+        /// Spawns a child process using Explorer's non-elevated primary shell token so toggling
+        /// "Run Profile with Admin Rights" OFF actually launches non-elevated even when AgVerse is admin.
+        /// Strips __COMPAT_LAYER so RunAsAdmin compatibility hints do not trigger ERROR_ELEVATION_REQUIRED (740).
+        /// </summary>
+        internal static bool TryLaunchDeElevated(
+            string exePath,
+            string arguments,
+            string workingDirectory,
+            IReadOnlyDictionary<string, string> envOverrides,
+            bool hideWindow,
+            out int processId,
+            out int lastError)
+        {
+            processId = 0;
+            lastError = 0;
+
+            IntPtr shellWnd = GetShellWindow();
+            if (shellWnd == IntPtr.Zero) return false;
+
+            GetWindowThreadProcessId(shellWnd, out uint shellPid);
+            if (shellPid == 0) return false;
+
+            IntPtr hShell = OpenProcess(PROCESS_QUERY_INFORMATION, false, shellPid);
+            if (hShell == IntPtr.Zero)
+                hShell = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, shellPid);
+            if (hShell == IntPtr.Zero)
+            {
+                lastError = Marshal.GetLastWin32Error();
+                return false;
+            }
+
+            try
+            {
+                if (IsProcessHandleElevated(hShell))
+                    return false;
+
+                if (!OpenProcessToken(hShell, TOKEN_DUPLICATE | TOKEN_QUERY, out IntPtr hTok))
+                {
+                    lastError = Marshal.GetLastWin32Error();
+                    return false;
+                }
+
+                try
+                {
+                    if (!DuplicateTokenEx(hTok, MAXIMUM_ALLOWED, IntPtr.Zero, SecurityImpersonation, TokenPrimary, out IntPtr hPrimary))
+                    {
+                        lastError = Marshal.GetLastWin32Error();
+                        return false;
+                    }
+
+                    try
+                    {
+                        var env = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (DictionaryEntry de in Environment.GetEnvironmentVariables())
+                        {
+                            if (de.Key is string k && de.Value is string v)
+                                env[k] = v;
+                        }
+                        env.Remove("__COMPAT_LAYER");
+                        foreach (var kv in envOverrides)
+                            env[kv.Key] = kv.Value;
+
+                        var sb = new StringBuilder();
+                        foreach (var kv in env)
+                            sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\0');
+                        sb.Append('\0');
+
+                        IntPtr pEnv = Marshal.StringToHGlobalUni(sb.ToString());
+                        try
+                        {
+                            var si = new STARTUPINFO
+                            {
+                                cb = Marshal.SizeOf<STARTUPINFO>(),
+                                dwFlags = STARTF_USESHOWWINDOW,
+                                wShowWindow = hideWindow ? SW_HIDE : SW_SHOWNORMAL
+                            };
+                            uint flags = CREATE_UNICODE_ENVIRONMENT | (hideWindow ? CREATE_NO_WINDOW : 0u);
+                            string cmdLine = string.IsNullOrEmpty(arguments)
+                                ? $"\"{exePath}\""
+                                : $"\"{exePath}\" {arguments}";
+                            string cwd = string.IsNullOrEmpty(workingDirectory)
+                                ? (Path.GetDirectoryName(exePath) ?? Environment.SystemDirectory)
+                                : workingDirectory;
+
+                            if (!CreateProcessWithTokenW(hPrimary, 0, exePath, cmdLine, flags, pEnv, cwd, ref si, out PROCESS_INFORMATION pi))
+                            {
+                                lastError = Marshal.GetLastWin32Error();
+                                return false;
+                            }
+
+                            processId = pi.dwProcessId;
+                            CloseHandle(pi.hThread);
+                            CloseHandle(pi.hProcess);
+                            return true;
+                        }
+                        finally
+                        {
+                            Marshal.FreeHGlobal(pEnv);
+                        }
+                    }
+                    finally
+                    {
+                        CloseHandle(hPrimary);
+                    }
+                }
+                finally
+                {
+                    CloseHandle(hTok);
+                }
+            }
+            finally
+            {
+                CloseHandle(hShell);
+            }
+        }
+
         public static void LaunchProfile(string name)
         {
+            // When elevated and run_profile_as_admin is ON, UseShellExecute=false inherits
+            // AgVerse's admin token while keeping USERPROFILE / SSH_CONNECTION isolation intact.
+            // When elevated and run_profile_as_admin is OFF, de-elevate via Explorer's shell token
+            // so the child profile genuinely launches non-elevated with isolated env vars.
             string profilePath = Path.Combine(ProfilesDir, name);
             string dataDir = Path.Combine(profilePath, "data");
             string homeDir = Path.Combine(profilePath, "home");
@@ -2062,18 +2291,36 @@ namespace AgVerse
             EnsurePermissionSettings(profilePath);
             VaultBridge.SyncProfileTokenFromVault(profilePath, name);
 
+            string args = $"--user-data-dir=\"{dataDir}\"";
+            string workDir = Path.GetDirectoryName(AntigravityExePath) ?? "";
+            var envOverrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["USERPROFILE"] = homeDir,
+                ["SSH_CONNECTION"] = "127.0.0.1 1234 127.0.0.1 22",
+                ["SSH_CLIENT"] = "127.0.0.1 1234 22"
+            };
+
+            if (IsRunningAsAdmin() && !GetRunProfileAsAdminConfig())
+            {
+                if (TryLaunchDeElevated(AntigravityExePath, args, workDir, envOverrides, hideWindow: false, out _, out _))
+                {
+                    return;
+                }
+            }
+
             var psi = new ProcessStartInfo
             {
                 FileName = AntigravityExePath,
-                Arguments = $"--user-data-dir=\"{dataDir}\"",
-                WorkingDirectory = Path.GetDirectoryName(AntigravityExePath) ?? "",
+                Arguments = args,
+                WorkingDirectory = workDir,
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
 
-            psi.Environment["USERPROFILE"] = homeDir;
-            psi.Environment["SSH_CONNECTION"] = "127.0.0.1 1234 127.0.0.1 22";
-            psi.Environment["SSH_CLIENT"] = "127.0.0.1 1234 22";
+            foreach (var kv in envOverrides)
+            {
+                psi.Environment[kv.Key] = kv.Value;
+            }
 
             Process.Start(psi);
         }

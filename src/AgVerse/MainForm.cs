@@ -134,6 +134,9 @@ namespace AgVerse
         private GlassComboBox _cbGroupBy = null!;
         private Label _lblSortBy = null!;
         private GlassComboBox _cbSortBy = null!;
+        private Panel _runAsAdminRow = null!;
+        private Label _lblRunAsAdmin = null!;
+        private GlassToggleSwitch _swRunAsAdmin = null!;
 
         // Footer
         private Panel _footerPanel = null!;
@@ -482,7 +485,7 @@ namespace AgVerse
 
             _lblVersion = new Label
             {
-                Text = "v2.3.4",
+                Text = "v2.3.5",
                 AutoSize = true,
                 UseMnemonic = false,
                 Font = GlassTheme.TypeScale.MonoSmall,
@@ -831,7 +834,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 0, 0, Dpi(6))
+                Padding = new Padding(0, 0, 0, Dpi(4))
             };
 
             _heroTop = new Panel
@@ -1080,9 +1083,9 @@ namespace AgVerse
             _primaryCtaRow = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(44),
+                Height = Dpi(42),
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(10), 0, 0)
+                Padding = new Padding(0, Dpi(8), 0, 0)
             };
             _primaryCtaLeft = new FlowLayoutPanel
             {
@@ -1158,7 +1161,7 @@ namespace AgVerse
             _secondaryCtaRow = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(34),
+                Height = Dpi(31),
                 BackColor = Color.Transparent,
                 Padding = Padding.Empty
             };
@@ -1172,7 +1175,7 @@ namespace AgVerse
                 Size = new Size(Dpi(112), Dpi(26)),
                 Font = GlassTheme.TypeScale.CaptionMedium,
                 IconPainter = GlassIcons.SyncArrows,
-                Location = new Point(0, Dpi(6))
+                Location = new Point(0, Dpi(3))
             };
             _btnRefreshToken.Click += OnRefreshTokenClick;
 
@@ -1185,7 +1188,7 @@ namespace AgVerse
                 Size = new Size(Dpi(130), Dpi(26)),
                 Font = GlassTheme.TypeScale.CaptionMedium,
                 IconPainter = GlassIcons.Monitor,
-                Location = new Point(Dpi(116), Dpi(6))
+                Location = new Point(Dpi(116), Dpi(3))
             };
             _btnShortcut.Click += OnCreateShortcutClick;
 
@@ -1217,7 +1220,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(8), 0, Dpi(6))
+                Padding = new Padding(0, Dpi(6), 0, Dpi(4))
             };
             _zoneGlobalRc.Paint += (_, e) =>
             {
@@ -1315,7 +1318,7 @@ namespace AgVerse
             _awakeRow = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = Dpi(28),
+                Height = Dpi(26),
                 BackColor = GlassTheme.Shell,
                 Padding = Padding.Empty
             };
@@ -1354,12 +1357,54 @@ namespace AgVerse
             _awakeRow.Controls.Add(_swKeepAwake);
             _swKeepAwake.BringToFront();
 
+            _runAsAdminRow = new Panel
+            {
+                Name = "pnlRunAsAdminRow",
+                Dock = DockStyle.Top,
+                Height = Dpi(26),
+                BackColor = GlassTheme.Shell,
+                Padding = Padding.Empty
+            };
+            _swRunAsAdmin = new GlassToggleSwitch
+            {
+                Name = "swRunProfileAsAdmin",
+                AccessibleName = "Run Profile with Admin Rights",
+                Checked = AntigravityCore.ShouldLaunchProfileAsAdmin(),
+                VisuallyDisabled = !AntigravityCore.IsRunningAsAdmin(),
+                BackColor = GlassTheme.Shell,
+                Size = new Size(Dpi(32), Dpi(18))
+            };
+            _swRunAsAdmin.CheckedChanged += OnRunProfileAsAdminChanged;
+            _swRunAsAdmin.DisabledClickAttempted += (_, _) => ShowNotAdminError();
+            _runAsAdminRow.Resize += (_, _) =>
+            {
+                _swRunAsAdmin.Location = new Point(
+                    Math.Max(0, _runAsAdminRow.ClientSize.Width - _swRunAsAdmin.Width),
+                    Math.Max(0, (_runAsAdminRow.ClientSize.Height - _swRunAsAdmin.Height) / 2));
+            };
+            _lblRunAsAdmin = new Label
+            {
+                Name = "lblRunProfileAsAdmin",
+                Text = Localization.T("lbl_run_as_admin_title"),
+                Dock = DockStyle.Fill,
+                UseMnemonic = false,
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(0, 0, Dpi(42), 0),
+                Font = GlassTheme.TypeScale.Body,
+                ForeColor = GlassTheme.TextHi
+            };
+            _runAsAdminRow.Controls.Add(_lblRunAsAdmin);
+            _runAsAdminRow.Controls.Add(_swRunAsAdmin);
+            _swRunAsAdmin.BringToFront();
+            UpdateRunAsAdminAppearance();
+
             _pnlTokensRow = new Panel
             {
                 Name = "pnlTokensRow",
                 Dock = DockStyle.Top,
-                Height = Dpi(34),
-                Padding = new Padding(0, Dpi(4), 0, 0),
+                Height = Dpi(30),
+                Padding = new Padding(0, Dpi(2), 0, 0),
                 BackColor = Color.Transparent
             };
 
@@ -1421,6 +1466,7 @@ namespace AgVerse
             _pnlTokensRow.Controls.Add(_tokenBtnGroup);
 
             _zoneGlobalRc.Controls.Add(_pnlTokensRow);
+            _zoneGlobalRc.Controls.Add(_runAsAdminRow);
             _zoneGlobalRc.Controls.Add(_awakeRow);
             _zoneGlobalRc.Controls.Add(_lblRcBreakdown);
             _zoneGlobalRc.Controls.Add(_rcMetricRow);
@@ -1432,7 +1478,7 @@ namespace AgVerse
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, Dpi(8), 0, Dpi(2))
+                Padding = new Padding(0, Dpi(6), 0, 0)
             };
             _zoneIdeDefaults.Paint += (_, e) =>
             {
@@ -1996,8 +2042,8 @@ namespace AgVerse
                 _btnLaunch.Size = new Size(MeasureGlassButtonWidth(_btnLaunch, Dpi(124)), Dpi(32));
                 _btnRcToggle.Size = new Size(MeasureGlassButtonWidth(_btnRcToggle, Dpi(84)), Dpi(32));
                 _btnManageProjects.Size = new Size(MeasureGlassButtonWidth(_btnManageProjects, Dpi(100)), Dpi(32));
-                _btnMoreActions.Location = new Point(Math.Max(0, innerW - _btnMoreActions.Width), Dpi(12));
-                _primaryCtaRow.Height = Dpi(44);
+                _btnMoreActions.Location = new Point(Math.Max(0, innerW - _btnMoreActions.Width), Dpi(10));
+                _primaryCtaRow.Height = Dpi(42);
             }
 
             // 3. Secondary CTA Row (quiet text actions + right-aligned compact Delete icon button)
@@ -2008,7 +2054,7 @@ namespace AgVerse
                 _btnDelete.Size = new Size(Dpi(28), Dpi(28));
 
                 int gap = Dpi(8);
-                int topY = Dpi(5);
+                int topY = Dpi(3);
                 _btnRefreshToken.Location = new Point(0, topY);
                 int nextX = _btnRefreshToken.Right + gap;
                 int shortcutY = topY;
@@ -2019,7 +2065,7 @@ namespace AgVerse
                 }
                 _btnShortcut.Location = new Point(nextX, shortcutY);
                 _btnDelete.Location = new Point(Math.Max(0, innerW - _btnDelete.Width), shortcutY - Dpi(1));
-                _secondaryCtaRow.Height = Math.Max(_btnShortcut.Bottom, _btnDelete.Bottom) + Dpi(4);
+                _secondaryCtaRow.Height = Math.Max(_btnShortcut.Bottom, _btnDelete.Bottom) + Dpi(2);
             }
 
             // 4. Zone 2: Open RC Metrics & Session Tokens row
@@ -2046,7 +2092,7 @@ namespace AgVerse
                 _btnImportToken.Size = new Size(MeasureGlassButtonWidth(_btnImportToken, Dpi(72)), Dpi(26));
                 int btnGroupW = _btnExportToken.Width + Dpi(4) + _btnImportToken.Width;
                 int btnGroupH = Math.Max(_btnExportToken.Height, _btnImportToken.Height);
-                int topPad = Dpi(6);
+                int topPad = Dpi(2);
 
                 if (innerW >= btnGroupW + Dpi(110))
                 {
@@ -2292,6 +2338,7 @@ namespace AgVerse
                     _toolTip.SetToolTip(_btnThemeToggle, Localization.T(GlassTheme.IsDark ? "tip_theme_light" : "tip_theme_dark"));
                 }
                 GlassTheme.ApplyThemeTree(this, prev, next);
+                UpdateRunAsAdminAppearance();
                 ApplyFilterAndBindPlaylist();
                 UpdateSelectedProfileInspector();
                 UpdateRcSummariesAndButtons();
@@ -3032,6 +3079,8 @@ namespace AgVerse
             _lblPermResetNote.Text = Localization.T("lbl_perm_reset_note");
             _lblGroupBy.Text = Localization.T("lbl_group_by");
             _lblSortBy.Text = Localization.T("lbl_sort_by");
+            _lblRunAsAdmin.Text = Localization.T("lbl_run_as_admin_title");
+            UpdateRunAsAdminAppearance();
 
             // Preserve selected indices without firing config writes
             PopulateConversationWidthItems(preserveSelection: true);
@@ -3085,6 +3134,56 @@ namespace AgVerse
             bool isVerbose = _swVerbose.Checked;
             AntigravityCore.SetVerboseModeConfig(isVerbose);
             AntigravityCore.SetVerboseModeForAllProfiles(isVerbose);
+        }
+
+        private void UpdateRunAsAdminAppearance()
+        {
+            if (_lblRunAsAdmin == null || _swRunAsAdmin == null) return;
+            bool isAdmin = AntigravityCore.IsRunningAsAdmin();
+            _isUpdatingSwitches = true;
+            _swRunAsAdmin.VisuallyDisabled = !isAdmin;
+            _swRunAsAdmin.Checked = isAdmin && AntigravityCore.GetRunProfileAsAdminConfig();
+            _isUpdatingSwitches = false;
+
+            string tip = isAdmin
+                ? Localization.T("lbl_run_as_admin_sub")
+                : AntigravityCore.NotAdminErrorMessage;
+            _lblRunAsAdmin.ForeColor = isAdmin ? GlassTheme.TextHi : GlassTheme.TextLo;
+            _toolTip.SetToolTip(_lblRunAsAdmin, tip);
+            _toolTip.SetToolTip(_swRunAsAdmin, tip);
+        }
+
+        private void ShowNotAdminError()
+        {
+            MessageBox.Show(this, AntigravityCore.NotAdminErrorMessage, Localization.T("t_erro"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+
+        private void OnRunProfileAsAdminChanged(object? sender, EventArgs e)
+        {
+            if (_isUpdatingSwitches) return;
+            bool desired = _swRunAsAdmin.Checked;
+            if (!AntigravityCore.IsRunningAsAdmin())
+            {
+                _isUpdatingSwitches = true;
+                _swRunAsAdmin.Checked = false;
+                _isUpdatingSwitches = false;
+                UpdateRunAsAdminAppearance();
+                ShowNotAdminError();
+                return;
+            }
+
+            try
+            {
+                AntigravityCore.SetRunProfileAsAdminConfig(desired);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _isUpdatingSwitches = true;
+                _swRunAsAdmin.Checked = false;
+                _isUpdatingSwitches = false;
+                MessageBox.Show(this, ex.Message, Localization.T("t_erro"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            UpdateRunAsAdminAppearance();
         }
 
         private ContextMenuStrip BuildProfileContextMenu()
@@ -3457,6 +3556,10 @@ namespace AgVerse
             try
             {
                 AntigravityCore.LaunchProfile(name);
+            }
+            catch (InvalidOperationException ex) when (ex.Message == AntigravityCore.NotAdminErrorMessage)
+            {
+                MessageBox.Show(this, ex.Message, Localization.T("t_erro"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch (Exception ex)
             {

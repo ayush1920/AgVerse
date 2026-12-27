@@ -1625,8 +1625,10 @@ namespace AgVerse
     public sealed class GlassToggleSwitch : Control
     {
         private bool _checked;
+        private bool _visuallyDisabled;
 
         public event EventHandler? CheckedChanged;
+        public event EventHandler? DisabledClickAttempted;
 
         public GlassToggleSwitch()
         {
@@ -1663,6 +1665,21 @@ namespace AgVerse
             }
         }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool VisuallyDisabled
+        {
+            get => _visuallyDisabled;
+            set
+            {
+                if (_visuallyDisabled != value)
+                {
+                    _visuallyDisabled = value;
+                    Cursor = (Enabled && !_visuallyDisabled) ? Cursors.Hand : Cursors.Default;
+                    Invalidate();
+                }
+            }
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
@@ -1675,11 +1692,15 @@ namespace AgVerse
         protected override void OnClick(EventArgs e)
         {
             base.OnClick(e);
-            if (Enabled)
+            if (!Enabled) return;
+            if (_visuallyDisabled)
             {
                 Focus();
-                Checked = !Checked;
+                DisabledClickAttempted?.Invoke(this, EventArgs.Empty);
+                return;
             }
+            Focus();
+            Checked = !Checked;
         }
 
         protected override bool IsInputKey(Keys keyData) =>
@@ -1692,6 +1713,11 @@ namespace AgVerse
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
+                if (_visuallyDisabled)
+                {
+                    DisabledClickAttempted?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
                 Checked = !Checked;
             }
         }
@@ -1699,7 +1725,7 @@ namespace AgVerse
         protected override void OnEnabledChanged(EventArgs e)
         {
             base.OnEnabledChanged(e);
-            Cursor = Enabled ? Cursors.Hand : Cursors.Default;
+            Cursor = (Enabled && !_visuallyDisabled) ? Cursors.Hand : Cursors.Default;
             Invalidate();
         }
 
@@ -1720,8 +1746,9 @@ namespace AgVerse
             int x = (Width - w) / 2;
             int y = (Height - h) / 2;
 
+            bool active = Enabled && !_visuallyDisabled;
             var trackRect = new RectangleF(x + 0.5f, y + 0.5f, w - 1f, h - 1f);
-            Color trackColor = !Enabled
+            Color trackColor = !active
                 ? GlassTheme.SwitchDisabledTrack
                 : (_checked ? GlassTheme.Live : GlassTheme.SwitchOffTrack);
 
@@ -1735,12 +1762,12 @@ namespace AgVerse
             int thumbSize = h - pad * 2;
             int thumbX = _checked ? (x + w - pad - thumbSize) : (x + pad);
             int thumbY = y + pad;
-            Color thumbColor = Enabled ? GlassTheme.SwitchThumb : GlassTheme.SwitchDisabledThumb;
+            Color thumbColor = active ? GlassTheme.SwitchThumb : GlassTheme.SwitchDisabledThumb;
             using (var thumbBrush = new SolidBrush(thumbColor))
             {
                 g.FillEllipse(thumbBrush, thumbX, thumbY, thumbSize, thumbSize);
             }
-            if (!GlassTheme.IsDark && Enabled)
+            if (!GlassTheme.IsDark && active)
             {
                 using var thumbBorder = new Pen(Color.FromArgb(38, 17, 19, 24), 1f);
                 g.DrawEllipse(thumbBorder, thumbX, thumbY, thumbSize, thumbSize);

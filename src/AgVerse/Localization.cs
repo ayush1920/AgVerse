@@ -149,6 +149,8 @@ namespace AgVerse
                 ["sort_last_updated"] = "Last Updated",
                 ["sort_last_user_prompt"] = "Last User Prompt",
                 ["sort_custom"] = "Custom",
+                ["lbl_run_as_admin_title"] = "Run Profile with Admin Rights",
+                ["lbl_run_as_admin_sub"] = "Launch profiles with admin rights",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Launch Desktop App",
@@ -311,6 +313,8 @@ namespace AgVerse
                 ["sort_last_updated"] = "Última atualização",
                 ["sort_last_user_prompt"] = "Último prompt",
                 ["sort_custom"] = "Personalizado",
+                ["lbl_run_as_admin_title"] = "Executar perfil como administrador",
+                ["lbl_run_as_admin_sub"] = "Iniciar perfis como administrador",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Abrir App Desktop",
@@ -473,6 +477,8 @@ namespace AgVerse
                 ["sort_last_updated"] = "Última actualización",
                 ["sort_last_user_prompt"] = "Último prompt",
                 ["sort_custom"] = "Personalizado",
+                ["lbl_run_as_admin_title"] = "Ejecutar perfil como administrador",
+                ["lbl_run_as_admin_sub"] = "Iniciar perfiles como administrador",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Abrir App de Escritorio",
@@ -635,6 +641,8 @@ namespace AgVerse
                 ["sort_last_updated"] = "Последнее обновление",
                 ["sort_last_user_prompt"] = "Последний запрос",
                 ["sort_custom"] = "Вручную",
+                ["lbl_run_as_admin_title"] = "Запускать профиль от администратора",
+                ["lbl_run_as_admin_sub"] = "Запускать профили с правами администратора",
 
                 // Context Menu & Tray
                 ["ctx_launch_app"] = "Запустить Desktop App",

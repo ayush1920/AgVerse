@@ -1,6 +1,6 @@
 # AgVerse — Complete Per-Screen Feature Inventory
 
-**Target Application**: `AgVerse` (`src/AgVerse/AgVerse.csproj`, `net9.0-windows`, WinForms, v2.3.4)  
+**Target Application**: `AgVerse` (`src/AgVerse/AgVerse.csproj`, `net9.0-windows`, WinForms, v2.3.5)  
 **Source Files Audited**: `Program.cs`, `MainForm.cs`, `RemoteControlForm.cs`, `ProjectsManagerForm.cs`, `RemoteControlService.cs`, `SessionTokenTransfer.cs`, `TokenService.cs`, `VaultBridge.cs`, `AntigravityCore.cs`, `Localization.cs`.  
 **Privacy Note**: All paths, emails, and hostnames in this document use synthetic placeholders (`C:\AgVerse\profiles`, `*@example.com`, `workstation-*`).
 
@@ -71,6 +71,7 @@
 | Control | Tag | Action / Behavior | States |
 |---|---|---|---|
 | **`Keep PC awake` Toggle + Visible Helper Copy** | [Baseline] + [R3 Enhancement] | Toggle switch bound to `GetRcKeepAwakeConfig`/`SetRcKeepAwakeConfig` + `UpdatePowerKeepAwake()` (`SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` while `ActiveCount > 0`). Displays visible helper text **`Prevents Wi-Fi sleep on battery`** cleanly inline without cramped padding. | Released (`ES_CONTINUOUS`) when all hosts stop or app closes. |
+| **`Run Profile with Admin Rights`** | [R3 Enhancement] | Grouped directly below **`Keep PC awake`**. Toggle switch bound to `GetRunProfileAsAdminConfig`/`SetRunProfileAsAdminConfig` (`run_profile_as_admin`). When AgVerse is not elevated, the switch shows OFF & visually disabled (preserving any saved `true` value for the next elevated run) and clicking it displays `"Agverse is not running with admin rights."`. When elevated, the previous ON/OFF state is automatically restored; ON inherits elevation (`UseShellExecute = false`), while OFF explicitly de-elevates via Explorer's shell token (`CreateProcessWithTokenW`, stripping `__COMPAT_LAYER`). | Default `false`. Preserves `USERPROFILE` and `SSH_CONNECTION` isolation in both modes. |
 | **RC Aggregate Metrics** | [Baseline] + [R3 Enhancement] | Displays `<H> headless · <RAM> MB | <live> live · <app> app RC · <retry> retrying · <start> starting · <err> auth err` (includes `AuthError` + `Error` counts). | Updated on `StatusChanged` & `Refresh RC`. |
 | **`Remote Control (<totalLive>)…`** | [Baseline] | Opens `RemoteControlForm` (`Owner = this`); refreshes RC buttons, power state, token info, and list on close. | Shows live count when `> 0`. |
 | **Token Vault Row** | [Baseline] + [R3 Enhancement] | Dedicated row labeled `Token Vault` · `JSON backup · dedup by email` with `Export Token(s) ▾` and `Import Token(s)`. | — |
@@ -90,7 +91,7 @@
 ### 2.7 Window Footer & Background Lifecycle
 - **Info Note**: `Localization.T("info_default_shared")` (`All projects are shared by default · Exclusions configured per profile`). [Baseline]
 - **Language Selector**: Dropdown (`English`, `Português`, `Español`, `Русский`) -> `Localization.SetLanguage(code, ConfigFile)`, invokes `UpdateLocalizedTexts()` (preserving `ComboBox.SelectedIndex` without triggering writes) and `LoadProfiles()`. [Baseline]
-- **Version**: `v2.3.4`. [R3 Enhancement]
+- **Version**: `v2.3.5`. [R3 Enhancement]
 - **Auto-Start RC on `Shown`**: If `GetRcAutoStartConfig()`, runs `Task.Run(RemoteControlService.StartAllEnabled)`. [Baseline]
 - **Auto-Sync on `Activated`**: If `!_isModalOpen` and `>= 3s` since `_lastAutoSyncUtc`, runs `SyncAllProfiles()` and reloads profiles if counts/files changed. [Baseline]
 - **Close / Minimize to Tray (`FormClosing`)**: If `ActiveCount > 0` and `!_forceExit`: minimizes to tray with balloon tip if `GetRcMinimizeToTrayConfig()` is `true`; otherwise prompts `Yes/No/Cancel` (`Keep running in background` / `Stop all hosts and exit` / `Stay open`). Releases `ES_CONTINUOUS` and disposes `NotifyIcon` on actual exit. [Baseline]

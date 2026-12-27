@@ -759,6 +759,121 @@ namespace AgVerse.Tests
         }
 
         [Fact]
+        public void RunProfileAsAdmin_DisabledWhenNonAdmin_PreservesSavedSetting_AndRestoresWhenAdmin()
+        {
+            using var sandbox = new TestSandbox();
+            sandbox.CreateSyntheticProfile("Work", "work@example.com");
+
+            var prevOverride = AntigravityCore.IsRunningAsAdminOverrideForTesting;
+            try
+            {
+                // 1. Non-admin: defaults false, toggle is visually disabled + OFF, click shows error without saving true
+                AntigravityCore.IsRunningAsAdminOverrideForTesting = () => false;
+                Assert.False(AntigravityCore.GetRunProfileAsAdminConfig());
+                Assert.False(AntigravityCore.ShouldLaunchProfileAsAdmin());
+
+                var exSet = Assert.Throws<InvalidOperationException>(() => AntigravityCore.SetRunProfileAsAdminConfig(true));
+                Assert.Equal("Agverse is not running with admin rights.", exSet.Message);
+                Assert.False(AntigravityCore.GetRunProfileAsAdminConfig());
+
+                StaTestRunner.Run(() =>
+                {
+                    using var form = new MainForm();
+                    form.Show();
+                    Application.DoEvents();
+
+                    var sw = GetField<GlassToggleSwitch>(form, "_swRunAsAdmin");
+                    var lbl = GetField<Label>(form, "_lblRunAsAdmin");
+                    Assert.False(sw.Checked);
+                    Assert.True(sw.VisuallyDisabled);
+                    Assert.Equal(GlassTheme.TextLo, lbl.ForeColor);
+
+                    using (new DialogAutoDismiss())
+                    {
+                        InvokeMethod(sw, "OnClick", EventArgs.Empty);
+                        Application.DoEvents();
+                    }
+
+                    Assert.False(sw.Checked);
+                    Assert.True(sw.VisuallyDisabled);
+                    Assert.False(AntigravityCore.GetRunProfileAsAdminConfig());
+                    form.Close();
+                });
+
+                // 2. Admin: toggle is enabled, enabling succeeds and persists
+                AntigravityCore.IsRunningAsAdminOverrideForTesting = () => true;
+                AntigravityCore.SetRunProfileAsAdminConfig(true);
+                Assert.True(AntigravityCore.GetRunProfileAsAdminConfig());
+                Assert.True(AntigravityCore.ShouldLaunchProfileAsAdmin());
+
+                StaTestRunner.Run(() =>
+                {
+                    using var form = new MainForm();
+                    form.Show();
+                    Application.DoEvents();
+                    var sw = GetField<GlassToggleSwitch>(form, "_swRunAsAdmin");
+                    var lbl = GetField<Label>(form, "_lblRunAsAdmin");
+                    Assert.True(sw.Checked);
+                    Assert.False(sw.VisuallyDisabled);
+                    Assert.Equal(GlassTheme.TextHi, lbl.ForeColor);
+                    form.Close();
+                });
+
+                // 3. Reopened non-admin with true saved: UI shows OFF + visually disabled, click shows error, saved true is PRESERVED
+                AntigravityCore.IsRunningAsAdminOverrideForTesting = () => false;
+                Assert.False(AntigravityCore.ShouldLaunchProfileAsAdmin());
+                Assert.True(AntigravityCore.GetRunProfileAsAdminConfig());
+
+                StaTestRunner.Run(() =>
+                {
+                    using var form = new MainForm();
+                    form.Show();
+                    Application.DoEvents();
+                    var sw = GetField<GlassToggleSwitch>(form, "_swRunAsAdmin");
+                    var lbl = GetField<Label>(form, "_lblRunAsAdmin");
+                    Assert.False(sw.Checked);
+                    Assert.True(sw.VisuallyDisabled);
+                    Assert.Equal(GlassTheme.TextLo, lbl.ForeColor);
+
+                    using (new DialogAutoDismiss())
+                    {
+                        InvokeMethod(sw, "OnClick", EventArgs.Empty);
+                        Application.DoEvents();
+                    }
+
+                    Assert.False(sw.Checked);
+                    Assert.True(AntigravityCore.GetRunProfileAsAdminConfig());
+                    form.Close();
+                });
+
+                // 4. Reopened again as admin: previous ON state is automatically restored
+                AntigravityCore.IsRunningAsAdminOverrideForTesting = () => true;
+                Assert.True(AntigravityCore.ShouldLaunchProfileAsAdmin());
+
+                StaTestRunner.Run(() =>
+                {
+                    using var form = new MainForm();
+                    form.Show();
+                    Application.DoEvents();
+                    var sw = GetField<GlassToggleSwitch>(form, "_swRunAsAdmin");
+                    Assert.True(sw.Checked);
+                    Assert.False(sw.VisuallyDisabled);
+                    Assert.Equal(GlassTheme.TextHi, GetField<Label>(form, "_lblRunAsAdmin").ForeColor);
+
+                    // Turning OFF in admin mode persists false
+                    sw.Checked = false;
+                    Application.DoEvents();
+                    Assert.False(AntigravityCore.GetRunProfileAsAdminConfig());
+                    form.Close();
+                });
+            }
+            finally
+            {
+                AntigravityCore.IsRunningAsAdminOverrideForTesting = prevOverride;
+            }
+        }
+
+        [Fact]
         public void FramelessChrome_PersistentSidebarWidth_PriorityButtonBg_AndNoRowArrows()
         {
             using var sandbox = new TestSandbox();
